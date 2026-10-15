@@ -1,0 +1,161 @@
+# Sistema de Agendamento para Salão de Beleza
+
+> Back-end web em Python (Flask + Flask-Login) com SQLAlchemy sobre banco SQLite3, expondo uma API REST para agendamento online de horários em salão de beleza e estética.
+
+Desafio da Residência de Desenvolvimento de Software.
+
+---
+
+## 1. Contexto e problema
+
+Um salão de beleza e estética realiza seus agendamentos de forma manual, por WhatsApp ou telefone. Esse modelo gera:
+
+- conflitos de horários (dois clientes marcados para o mesmo profissional);
+- retrabalho na confirmação e remarcação de horários;
+- falta de controle gerencial sobre a agenda, cancelamentos e faltas.
+
+O projeto simula a digitalização desse processo: clientes agendam sozinhos, pelo sistema, e recebem confirmações automáticas, enquanto a administração controla a agenda.
+
+## 2. Objetivo
+
+Desenvolver um sistema back-end web para salão de beleza e estética, com foco em:
+
+- **agendamento online** de horários;
+- **catálogo** de serviços e áreas do salão (cabelo, estética facial, manicure, massagens, etc.);
+- **profissionais** e sua disponibilidade;
+- **confirmações automáticas** de agendamento.
+
+## 3. Objetivos de aprendizagem
+
+Ao final do desafio, o projeto deve demonstrar a capacidade de:
+
+- desenvolver uma aplicação web completa com autenticação e controle de acesso;
+- implementar um sistema de agendamento com regras de disponibilidade;
+- modelar e estruturar um banco de dados relacional;
+- implementar regras de negócio (cancelamentos, bloqueio de horários, confirmação de agendamento);
+- organizar, documentar e versionar o código;
+- evidenciar a evolução técnica ao longo da residência.
+
+## 4. Tecnologias
+
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python |
+| Framework web / API | Flask |
+| Autenticação e sessão | Flask-Login |
+| ORM | SQLAlchemy (modelos, relacionamentos e consultas) |
+| Banco de dados | SQLite 3 |
+| Formato da API | REST, JSON |
+| Versionamento | Git |
+
+## 5. Escopo funcional
+
+### 5.1 Autenticação e controle de acesso
+
+- Cadastro e login de **clientes**.
+- Login de **administradores** (gerência/recepção) com permissões ampliadas.
+- Proteção das rotas via Flask-Login: cada perfil acessa apenas o que lhe cabe.
+
+### 5.2 Catálogo
+
+- **Áreas** do salão (cabelo, estética facial, manicure, massagens, ...).
+- **Serviços**, com duração, preço e área à qual pertencem.
+- **Profissionais**, com as áreas/serviços que executam.
+
+### 5.3 Agenda e disponibilidade
+
+- Definição da jornada de trabalho de cada profissional (dias e faixas de horário).
+- Cálculo dos horários livres, levando em conta a duração do serviço.
+- Bloqueio de horários (folgas, intervalos, manutenção) pelo administrador.
+- Prevenção de conflitos: não é possível criar dois agendamentos sobrepostos para o mesmo profissional.
+
+### 5.4 Agendamentos
+
+- Cliente cria, consulta e cancela os próprios agendamentos.
+- Administrador visualiza e gerencia todos os agendamentos.
+- Estados do agendamento: `pendente`, `confirmado`, `cancelado`, `concluído`.
+- Regras de cancelamento (ex.: permitido até X horas antes do horário).
+
+### 5.5 Confirmações
+
+- Ao criar um agendamento, o sistema registra a confirmação e a disponibiliza ao cliente pela API.
+- Mudanças de estado geram registro de histórico.
+
+## 6. Requisitos não funcionais
+
+- Senhas armazenadas com hash (nunca em texto puro).
+- Validação de entrada em todas as rotas da API.
+- Respostas de erro padronizadas em JSON, com código HTTP adequado.
+- Código organizado em camadas (rotas, serviços/regras de negócio, acesso a dados via SQLAlchemy).
+- Esquema do banco definido por modelos SQLAlchemy
+
+## 7. Modelo de dados (proposta inicial)
+
+Cada tabela abaixo será implementada como uma classe de modelo SQLAlchemy (`db.Model`), com chaves estrangeiras (FOREGIN_KEYS) e relacionamentos (`relationship`) em vez de SQL manual.
+
+| Tabela | Principais campos |
+|---|---|
+| `usuarios` | id, nome, email (único), senha_hash, perfil (`cliente` / `admin`) |
+| `areas` | id, nome |
+| `servicos` | id, area_id, nome, duracao_minutos, preco |
+| `profissionais` | id, nome, ativo |
+| `profissional_servicos` | profissional_id, servico_id |
+| `disponibilidades` | id, profissional_id, dia_semana, hora_inicio, hora_fim |
+| `bloqueios` | id, profissional_id, inicio, fim, motivo |
+| `agendamentos` | id, cliente_id, profissional_id, servico_id, inicio, fim, status, criado_em |
+| `historico_agendamentos` | id, agendamento_id, status_anterior, status_novo, alterado_em |
+
+Relacionamentos principais: um serviço pertence a uma área; profissionais e serviços se relacionam de muitos para muitos; um agendamento liga um cliente, um profissional e um serviço em um intervalo de tempo.
+
+## 8. API (proposta de endpoints)
+
+| Método | Rota | Descrição | Acesso |
+|---|---|---|---|
+| POST | `/api/auth/registro` | Cadastro de cliente | público |
+| POST | `/api/auth/login` | Login | público |
+| POST | `/api/auth/logout` | Logout | autenticado |
+| GET | `/api/areas` | Lista áreas do salão | público |
+| GET | `/api/servicos` | Lista serviços (filtro por área) | público |
+| GET | `/api/profissionais` | Lista profissionais (filtro por serviço) | público |
+| GET | `/api/profissionais/<id>/horarios?data=AAAA-MM-DD&servico_id=` | Horários livres | público |
+| POST | `/api/agendamentos` | Cria agendamento | cliente |
+| GET | `/api/agendamentos` | Lista agendamentos (do cliente ou todos, se admin) | autenticado |
+| GET | `/api/agendamentos/<id>` | Detalha agendamento | dono ou admin |
+| PATCH | `/api/agendamentos/<id>/cancelar` | Cancela agendamento | dono ou admin |
+| PATCH | `/api/agendamentos/<id>/status` | Altera status (confirmar, concluir) | admin |
+| POST | `/api/bloqueios` | Cria bloqueio de horário | admin |
+| CRUD | `/api/servicos`, `/api/profissionais`, `/api/areas` | Gestão do catálogo | admin |
+
+## 9. Cronograma
+
+| Mês | Sprint | Foco principal | Entregas back-end |
+|---|---|---|---|
+| 1 | S1 | Introdução / começo do projeto | Entendimento do problema, requisitos iniciais, ambiente de desenvolvimento configurado |
+| 1 | S2 | Funcionalidades básicas | Estrutura do projeto, modelos SQLAlchemy sobre SQLite, migrações iniciais, autenticação com Flask-Login, catálogo básico |
+| 2 | S3 | Demais funcionalidades | Agenda e disponibilidade, criação/cancelamento de agendamentos, bloqueios, regras de conflito |
+| 2 | S4 | Ampliação e integração | Confirmações automáticas, histórico de status, endpoints restantes, integrações necessárias |
+| 3 | S5 | Testes | Testes automatizados das regras de negócio, revisão de segurança e refatoração |
+| 3 | S6 | Resultados | Documentação final (README e API), versionamento, apresentação do projeto |
+
+## 10. Entregáveis
+
+- Código-fonte versionado em Git, com histórico de commits que mostre a evolução.
+- README com instruções de instalação, execução e uso da API.
+- Apresentação do projeto na S6.
+
+## 11. Estrutura de pastas sugerida
+
+``` bash
+residencia-backend/
+├── app/
+│   ├── __init__.py          # fábrica da aplicação Flask
+│   ├── auth/                # login, registro, Flask-Login
+│   ├── api/                 # blueprints das rotas da API
+│   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login
+│   ├── models/              # modelos SQLAlchemy (usuarios, agendamentos, ...)
+│   ├── servicos/            # regras de negócio (agenda, conflitos, cancelamento)
+│   └── config.py            # URI do SQLite e configurações por ambiente
+├── requirements.txt         # Flask, Flask-Login, Flask-SQLAlchemy, Flask-Migrate
+├── README.md
+└── PROJECT_DESCRIPTION.md
+```
