@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block titulo %}Agendamentos · Raymundo's Barber{% endblock %}
+
+{% block conteudo %}
+  <h1>{{ "Agendamentos" if current_user.is_admin else ("Minha agenda" if current_user.is_profissional else "Meus agendamentos") }}</h1>
+  {% if current_user.perfil == 'cliente' %}
+    <a class="botao" href="{{ url_for('agendamentos.novo') }}">Novo agendamento</a>
+  {% endif %}
+
+  <table>
+    <tr>
+      <th>Quando</th><th>Serviço</th>
+      {% if not current_user.is_profissional %}<th>Profissional</th>{% endif %}
+      {% if current_user.perfil != 'cliente' %}<th>Cliente</th>{% endif %}
+      <th>Status</th><th></th>
+    </tr>
+    {% for a in agendamentos %}
+      <tr>
+        <td>{{ a.inicio.strftime('%d/%m/%Y %H:%M') }}–{{ a.fim.strftime('%H:%M') }}</td>
+        <td>{{ a.servico.nome }}</td>
+        {% if not current_user.is_profissional %}<td>{{ a.profissional.nome }}</td>{% endif %}
+        {% if current_user.perfil != 'cliente' %}<td>{{ a.cliente.nome }}</td>{% endif %}
+        <td><span class="status {{ a.status }}">{{ a.status }}</span></td>
+        <td class="acoes">
+          {% if current_user.is_admin %}
+            {% if a.status == 'pendente' %}
+              <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
+                <button name="status" value="confirmado">Confirmar</button>
+              </form>
+            {% elif a.status == 'confirmado' %}
+              <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
+                <button name="status" value="concluido">Concluir</button>
+              </form>
+            {% endif %}
+          {% endif %}
+          {% if a.status in ('pendente', 'confirmado') and (current_user.is_admin or a.cliente_id == current_user.id) %}
+            <form action="{{ url_for('agendamentos.cancelar_agendamento', agendamento_id=a.id) }}" method="post">
+              <button class="secundario">Cancelar</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6"><em>Nenhum agendamento.</em></td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

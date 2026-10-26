@@ -84,3 +84,16 @@ form.em-linha input { flex: 1; }
 form.em-linha button { margin-top: 0; }
 
 button.secundario { background: #ddd; }
+
+input[type="datetime-local"],
+input[type="email"] {
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+td.acoes { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.status { padding: 0 0.4rem; border-radius: 4px; background: #eee; }
+.status.confirmado { background: #e3f4e1; }
+.status.cancelado { background: #fde8e8; }
+.status.concluido { background: #e8f0fe; }

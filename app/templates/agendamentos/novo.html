@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block titulo %}Agendar · Raymundo's Barber{% endblock %}
+
+{% block conteudo %}
+  <section class="cartao">
+    <h1>Agendar horário</h1>
+
+    {# Passo 1: escolher o serviço. GET recarrega a página com ?servico_id= #}
+    <form method="get">
+      <label for="servico_id">Serviço</label>
+      <select id="servico_id" name="servico_id" required>
+        <option value="">Escolha...</option>
+        {% for s in servicos %}
+          <option value="{{ s.id }}" {% if servico and s.id == servico.id %}selected{% endif %}>
+            {{ s.nome }} · {{ s.duracao_minutos }} min · R$ {{ "%.2f"|format(s.preco) }}
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="secundario">Ver profissionais</button>
+    </form>
+
+    {# Passo 2: profissional e horário #}
+    {% if servico %}
+      {% if profissionais %}
+        <form method="post">
+          <input type="hidden" name="servico_id" value="{{ servico.id }}">
+
+          <label for="profissional_id">Profissional</label>
+          <select id="profissional_id" name="profissional_id" required>
+            {% for p in profissionais %}
+              <option value="{{ p.id }}" {% if request.form.get('profissional_id')|int == p.id %}selected{% endif %}>{{ p.nome }}</option>
+            {% endfor %}
+          </select>
+
+          <label for="inicio">Data e hora</label>
+          <input id="inicio" name="inicio" type="datetime-local" step="900" value="{{ request.form.get('inicio', '') }}" required>
+
+          <button type="submit">Agendar</button>
+        </form>
+      {% else %}
+        <p><em>Nenhum profissional faz esse serviço no momento.</em></p>
+      {% endif %}
+    {% endif %}
+  </section>
+{% endblock %}

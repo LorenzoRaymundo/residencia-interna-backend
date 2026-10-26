@@ -126,7 +126,27 @@ O cadastro do catálogo é feito por telas HTML em `/admin`, acessíveis apenas 
 
 Código em `app/admin/routes.py` (blueprint `admin`), telas em `app/templates/admin/` e o decorator `admin_required` em `app/auth/decorators.py`.
 
-## 9. API (proposta de endpoints)
+## 9. Agendamentos (telas HTML)
+
+| Tela / ação | Rota | Quem |
+|---|---|---|
+| Criar conta | `/registro` | público (sempre cria `cliente`) |
+| Lista | `/agendamentos/` | cliente vê os seus, profissional vê a sua agenda, admin vê todos |
+| Agendar | `/agendamentos/novo` | cliente: escolhe o serviço, depois o profissional (só quem faz o serviço) e a data/hora |
+| Cancelar | `POST /agendamentos/<id>/cancelar` | dono ou admin |
+| Mudar status | `POST /agendamentos/<id>/status` | admin |
+
+Regras (em `app/servicos/agendamentos.py`, fora das rotas):
+
+- `fim = inicio + duração do serviço`, gravado no agendamento.
+- **Conflito:** não pode haver outro agendamento `pendente` ou `confirmado` do mesmo profissional cujo intervalo se sobreponha (`inicio_existente < fim_novo` e `fim_existente > inicio_novo`). Horários encostados (um termina 10:30, outro começa 10:30) são permitidos.
+- Só no futuro; serviço e profissional precisam estar ativos e o profissional precisa executar o serviço.
+- **Transições de status:** `pendente → confirmado | cancelado`, `confirmado → concluido | cancelado`. `cancelado` e `concluido` são finais.
+- **Cancelamento:** o cliente só cancela até `CANCELAMENTO_HORAS_MINIMAS` (2 h, em `config.py`) antes; o admin cancela a qualquer momento.
+
+Ainda não implementado (Sprint 3+): jornada de trabalho, bloqueios e histórico de status.
+
+## 10. API (proposta de endpoints)
 
 | Método | Rota | Descrição | Acesso |
 |---|---|---|---|
@@ -145,7 +165,7 @@ Código em `app/admin/routes.py` (blueprint `admin`), telas em `app/templates/ad
 | POST | `/api/bloqueios` | Cria bloqueio de horário | admin |
 | CRUD | `/api/servicos`, `/api/profissionais`, `/api/areas` | Gestão do catálogo | admin |
 
-## 10. Cronograma
+## 11. Cronograma
 
 | Mês | Sprint | Foco principal | Entregas back-end |
 |---|---|---|---|
@@ -156,19 +176,20 @@ Código em `app/admin/routes.py` (blueprint `admin`), telas em `app/templates/ad
 | 3 | S5 | Testes | Testes automatizados das regras de negócio, revisão de segurança e refatoração |
 | 3 | S6 | Resultados | Documentação final (README e API), versionamento, apresentação do projeto |
 
-## 11. Entregáveis
+## 12. Entregáveis
 
 - Código-fonte versionado em Git, com histórico de commits que mostre a evolução.
 - README com instruções de instalação, execução e uso da API.
 - Apresentação do projeto na S6.
 
-## 12. Estrutura de pastas sugerida
+## 13. Estrutura de pastas sugerida
 
 ``` bash
 residencia-backend/
 ├── app/
 │   ├── __init__.py          # fábrica da aplicação Flask
 │   ├── admin/               # telas de cadastro (áreas, serviços, profissionais)
+│   ├── agendamentos/        # telas de agendamento
 │   ├── auth/                # login, registro, Flask-Login
 │   ├── api/                 # blueprints das rotas da API
 │   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login

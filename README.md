@@ -28,6 +28,7 @@ O banco fica em `instance/salao.db`.
 |---|---|---|
 | GET | `/` | Landing page (lista serviços e profissionais) |
 | GET, POST | `/login` | Login |
+| GET, POST | `/registro` | Cadastro de cliente |
 | POST | `/logout` | Logout |
 | GET | `/admin/` | Painel do administrador |
 | GET, POST | `/admin/areas` | Lista e cria áreas |
@@ -36,5 +37,10 @@ O banco fica em `instance/salao.db`.
 | GET, POST | `/admin/servicos/novo`, `/admin/servicos/<id>/editar` | Cria / edita serviço |
 | GET | `/admin/profissionais` | Lista profissionais |
 | GET, POST | `/admin/profissionais/novo`, `/admin/profissionais/<id>/editar` | Cria / edita profissional (e o login dele) |
+
+| GET | `/agendamentos/` | Lista agendamentos (cliente: os seus; profissional: a sua agenda; admin: todos) |
+| GET, POST | `/agendamentos/novo` | Cliente agenda: escolhe serviço, profissional e horário |
+| POST | `/agendamentos/<id>/cancelar` | Cancela (dono até 2h antes; admin sempre) |
+| POST | `/agendamentos/<id>/status` | Admin confirma ou conclui |
 
 As rotas `/admin` exigem perfil `admin`. Profissionais entram pelo mesmo `/login`, com o e-mail e a senha cadastrados pelo admin.

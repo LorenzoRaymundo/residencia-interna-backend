@@ -4,11 +4,8 @@
   <section class="hero">
     <h1>Raymundo's Barber</h1>
     <p>Corte, barba e cuidado. Agende seu horário sem precisar ligar.</p>
-    {% if current_user.is_authenticated %}
-      <p><em>Agendamento online em breve.</em></p>
-    {% else %}
-      <a class="botao" href="{{ url_for('auth.login') }}">Agendar horário</a>
-    {% endif %}
+    {# Visitante cai no login (login_required) e volta para cá pelo ?next= #}
+    <a class="botao" href="{{ url_for('agendamentos.novo') }}">Agendar horário</a>
   </section>
 
   <section>
