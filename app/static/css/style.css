@@ -63,3 +63,24 @@ button,
 
 .aviso { padding: 0.5rem; border-radius: 4px; background: #e8f0fe; }
 .aviso.erro { background: #fde8e8; }
+
+input[type="number"],
+select {
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+fieldset { margin-top: 1rem; border: 1px solid #ddd; border-radius: 4px; }
+
+table { width: 100%; margin-top: 1rem; border-collapse: collapse; }
+th, td { padding: 0.4rem; text-align: left; border-bottom: 1px solid #ddd; }
+td form { margin: 0; }
+td button { margin-top: 0; }
+
+form.em-linha { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+form.em-linha label { width: 100%; }
+form.em-linha input { flex: 1; }
+form.em-linha button { margin-top: 0; }
+
+button.secundario { background: #ddd; }

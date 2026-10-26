@@ -12,11 +12,13 @@ def create_app(config_class=Config):
     db.init_app(app)
     login_manager.init_app(app)
 
+    from app.admin import bp as admin_bp
     from app.auth import bp as auth_bp
     from app.main import bp as main_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     app.cli.add_command(init_db)
 
@@ -37,7 +39,7 @@ def init_db():
         click.echo("Banco pronto. Usuário admin já existe.")
         return
 
-    admin = Usuario(nome="Administrador", email="admin", perfil="admin")
+    admin = Usuario(nome="Administrador", email="admin", perfil="admin") # type: ignore
     admin.set_senha("admin")
     db.session.add(admin)
     db.session.commit()

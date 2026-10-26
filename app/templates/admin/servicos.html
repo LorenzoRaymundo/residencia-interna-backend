@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block titulo %}Serviços · Raymundo's Barber{% endblock %}
+
+{% block conteudo %}
+  <p><a href="{{ url_for('admin.painel') }}">← Painel</a></p>
+  <h1>Serviços</h1>
+  <a class="botao" href="{{ url_for('admin.servico_form') }}">Novo serviço</a>
+
+  <table>
+    <tr><th>Área</th><th>Nome</th><th>Duração</th><th>Preço</th><th>Situação</th><th></th></tr>
+    {% for s in servicos %}
+      <tr>
+        <td>{{ s.area.nome }}</td>
+        <td>{{ s.nome }}</td>
+        <td>{{ s.duracao_minutos }} min</td>
+        <td>R$ {{ "%.2f"|format(s.preco) }}</td>
+        <td>{{ "ativo" if s.ativo else "inativo" }}</td>
+        <td><a href="{{ url_for('admin.servico_form', servico_id=s.id) }}">Editar</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6"><em>Nenhum serviço cadastrado.</em></td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

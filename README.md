@@ -26,6 +26,15 @@ O banco fica em `instance/salao.db`.
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/` | Landing page (incompleta) |
+| GET | `/` | Landing page (lista serviços e profissionais) |
 | GET, POST | `/login` | Login |
 | POST | `/logout` | Logout |
+| GET | `/admin/` | Painel do administrador |
+| GET, POST | `/admin/areas` | Lista e cria áreas |
+| POST | `/admin/areas/<id>/excluir` | Exclui área sem serviços |
+| GET | `/admin/servicos` | Lista serviços |
+| GET, POST | `/admin/servicos/novo`, `/admin/servicos/<id>/editar` | Cria / edita serviço |
+| GET | `/admin/profissionais` | Lista profissionais |
+| GET, POST | `/admin/profissionais/novo`, `/admin/profissionais/<id>/editar` | Cria / edita profissional (e o login dele) |
+
+As rotas `/admin` exigem perfil `admin`. Profissionais entram pelo mesmo `/login`, com o e-mail e a senha cadastrados pelo admin.

@@ -1,56 +1,41 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Raymundo's Barber</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-  <header class="topo">
-    <a class="marca" href="{{ url_for('main.landing') }}">Raymundo's Barber</a>
-    <nav>
-      {% if current_user.is_authenticated %}
-        <span>Olá, {{ current_user.nome }}{% if current_user.is_admin %} <small class="selo">admin</small>{% endif %}</span>
-        <form action="{{ url_for('auth.logout') }}" method="post">
-          <button type="submit">Sair</button>
-        </form>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">Entrar</a>
-      {% endif %}
-    </nav>
-  </header>
+{% extends "base.html" %}
 
-  <main>
-    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
-      <p class="aviso {{ categoria }}">{{ mensagem }}</p>
+{% block conteudo %}
+  <section class="hero">
+    <h1>Raymundo's Barber</h1>
+    <p>Corte, barba e cuidado. Agende seu horário sem precisar ligar.</p>
+    {% if current_user.is_authenticated %}
+      <p><em>Agendamento online em breve.</em></p>
+    {% else %}
+      <a class="botao" href="{{ url_for('auth.login') }}">Agendar horário</a>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Serviços</h2>
+    {% for area in areas %}
+      <h3>{{ area.nome }}</h3>
+      <ul>
+        {% for s in area.servicos if s.ativo %}
+          <li>{{ s.nome }} · {{ s.duracao_minutos }} min · R$ {{ "%.2f"|format(s.preco) }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p><em>Em breve.</em></p>
     {% endfor %}
+  </section>
 
-    <section class="hero">
-      <h1>Raymundo's Barber</h1>
-      <p>Corte, barba e cuidado. Agende seu horário sem precisar ligar.</p>
-      {% if current_user.is_authenticated %}
-        <p><em>Agendamento online em breve.</em></p>
-      {% else %}
-        <a class="botao" href="{{ url_for('auth.login') }}">Agendar horário</a>
-      {% endif %}
-    </section>
-
-    {# TODO: preencher com dados do catálogo quando os modelos existirem #}
-    <section>
-      <h2>Serviços</h2>
+  <section>
+    <h2>Profissionais</h2>
+    {% for p in profissionais %}
+      <p><strong>{{ p.nome }}</strong>{% if p.servicos %}: {{ p.servicos|map(attribute='nome')|join(', ') }}{% endif %}</p>
+    {% else %}
       <p><em>Em breve.</em></p>
-    </section>
+    {% endfor %}
+  </section>
 
-    <section>
-      <h2>Profissionais</h2>
-      <p><em>Em breve.</em></p>
-    </section>
-
-    <section>
-      <h2>Como funciona</h2>
-      <p><em>Em breve.</em></p>
-    </section>
-  </main>
-</body>
-</html>
+  <section>
+    <h2>Como funciona</h2>
+    <p><em>Em breve.</em></p>
+  </section>
+{% endblock %}

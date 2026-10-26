@@ -95,10 +95,10 @@ Cada tabela abaixo será implementada como uma classe de modelo SQLAlchemy (`db.
 
 | Tabela | Principais campos |
 |---|---|
-| `usuarios` | id, nome, email (único), senha_hash, perfil (`cliente` / `admin`) |
-| `areas` | id, nome |
-| `servicos` | id, area_id, nome, duracao_minutos, preco |
-| `profissionais` | id, nome, ativo |
+| `usuarios` | id, nome, email (único), senha_hash, perfil (`cliente` / `profissional` / `admin`) |
+| `areas` | id, nome (único) |
+| `servicos` | id, area_id, nome, duracao_minutos, preco (`Numeric(10,2)`), ativo |
+| `profissionais` | id, usuario_id (único), ativo |
 | `profissional_servicos` | profissional_id, servico_id |
 | `disponibilidades` | id, profissional_id, dia_semana, hora_inicio, hora_fim |
 | `bloqueios` | id, profissional_id, inicio, fim, motivo |
@@ -107,7 +107,26 @@ Cada tabela abaixo será implementada como uma classe de modelo SQLAlchemy (`db.
 
 Relacionamentos principais: um serviço pertence a uma área; profissionais e serviços se relacionam de muitos para muitos; um agendamento liga um cliente, um profissional e um serviço em um intervalo de tempo.
 
-## 8. API (proposta de endpoints)
+Decisões de modelagem:
+
+- **Profissional tem login.** Nome, e-mail e senha ficam em `usuarios` (perfil `profissional`); `profissionais` guarda só o que é do profissional e aponta para o usuário (1:1).
+- **Preço em `Numeric`, não `Float`**, para não haver erro de arredondamento em centavos.
+- **Serviços e profissionais são desativados (`ativo = False`), não apagados**, para não quebrar agendamentos existentes. Uma área só pode ser excluída se não tiver serviços.
+
+## 8. Painel administrativo (telas HTML)
+
+O cadastro do catálogo é feito por telas HTML em `/admin`, acessíveis apenas ao perfil `admin` (sem login → redireciona para `/login`; outro perfil → 403).
+
+| Tela | Rota | O que faz |
+|---|---|---|
+| Painel | `/admin/` | Links para os cadastros |
+| Áreas | `/admin/areas` | Lista e cria áreas; exclui área sem serviços |
+| Serviços | `/admin/servicos` | Lista, cria e edita serviços (nome, área, duração, preço, ativo) |
+| Profissionais | `/admin/profissionais` | Cria e edita o profissional junto com o login dele (nome, e-mail, senha), os serviços que executa e se está ativo |
+
+Código em `app/admin/routes.py` (blueprint `admin`), telas em `app/templates/admin/` e o decorator `admin_required` em `app/auth/decorators.py`.
+
+## 9. API (proposta de endpoints)
 
 | Método | Rota | Descrição | Acesso |
 |---|---|---|---|
@@ -126,7 +145,7 @@ Relacionamentos principais: um serviço pertence a uma área; profissionais e se
 | POST | `/api/bloqueios` | Cria bloqueio de horário | admin |
 | CRUD | `/api/servicos`, `/api/profissionais`, `/api/areas` | Gestão do catálogo | admin |
 
-## 9. Cronograma
+## 10. Cronograma
 
 | Mês | Sprint | Foco principal | Entregas back-end |
 |---|---|---|---|
@@ -137,18 +156,19 @@ Relacionamentos principais: um serviço pertence a uma área; profissionais e se
 | 3 | S5 | Testes | Testes automatizados das regras de negócio, revisão de segurança e refatoração |
 | 3 | S6 | Resultados | Documentação final (README e API), versionamento, apresentação do projeto |
 
-## 10. Entregáveis
+## 11. Entregáveis
 
 - Código-fonte versionado em Git, com histórico de commits que mostre a evolução.
 - README com instruções de instalação, execução e uso da API.
 - Apresentação do projeto na S6.
 
-## 11. Estrutura de pastas sugerida
+## 12. Estrutura de pastas sugerida
 
 ``` bash
 residencia-backend/
 ├── app/
 │   ├── __init__.py          # fábrica da aplicação Flask
+│   ├── admin/               # telas de cadastro (áreas, serviços, profissionais)
 │   ├── auth/                # login, registro, Flask-Login
 │   ├── api/                 # blueprints das rotas da API
 │   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login

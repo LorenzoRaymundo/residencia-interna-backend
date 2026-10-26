@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Raymundo's Barber{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="{{ url_for('main.landing') }}">Raymundo's Barber</a>
+    <nav>
+      {% if current_user.is_authenticated %}
+        {% if current_user.is_admin %}<a href="{{ url_for('admin.painel') }}">Painel</a>{% endif %}
+        <span>Olá, {{ current_user.nome }}{% if not current_user.perfil == 'cliente' %} <small class="selo">{{ current_user.perfil }}</small>{% endif %}</span>
+        <form action="{{ url_for('auth.logout') }}" method="post">
+          <button type="submit">Sair</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Entrar</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main>
+    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
+      <p class="aviso {{ categoria }}">{{ mensagem }}</p>
+    {% endfor %}
+
+    {% block conteudo %}{% endblock %}
+  </main>
+</body>
+</html>

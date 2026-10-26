@@ -1,35 +1,20 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Entrar · Raymundo's Barber</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-  <header class="topo">
-    <a class="marca" href="{{ url_for('main.landing') }}">Raymundo's Barber</a>
-  </header>
+{% extends "base.html" %}
 
-  <main>
-    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
-      <p class="aviso {{ categoria }}">{{ mensagem }}</p>
-    {% endfor %}
+{% block titulo %}Entrar · Raymundo's Barber{% endblock %}
 
-    <section class="cartao">
-      <h1>Entrar</h1>
-      <form method="post">
-        <label for="email">E-mail ou usuário</label>
-        <input id="email" name="email" type="text" value="{{ email or '' }}" required autofocus>
+{% block conteudo %}
+  <section class="cartao">
+    <h1>Entrar</h1>
+    <form method="post">
+      <label for="email">E-mail ou usuário</label>
+      <input id="email" name="email" type="text" value="{{ email or '' }}" required autofocus>
 
-        <label for="senha">Senha</label>
-        <input id="senha" name="senha" type="password" required>
+      <label for="senha">Senha</label>
+      <input id="senha" name="senha" type="password" required>
 
-        <label class="linha"><input name="lembrar" type="checkbox"> Lembrar de mim</label>
+      <label class="linha"><input name="lembrar" type="checkbox"> Lembrar de mim</label>
 
-        <button type="submit">Entrar</button>
-      </form>
-    </section>
-  </main>
-</body>
-</html>
+      <button type="submit">Entrar</button>
+    </form>
+  </section>
+{% endblock %}

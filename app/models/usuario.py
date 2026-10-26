@@ -11,7 +11,11 @@ class Usuario(UserMixin, db.Model):
     nome = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     senha_hash = db.Column(db.String(255), nullable=False)
+    # "cliente", "profissional" ou "admin"
     perfil = db.Column(db.String(20), nullable=False, default="cliente")
+
+    # uselist=False: um usuário tem no máximo um registro de profissional (1:1).
+    profissional = db.relationship("Profissional", back_populates="usuario", uselist=False)
 
     def set_senha(self, senha):
         self.senha_hash = generate_password_hash(senha)
@@ -22,6 +26,10 @@ class Usuario(UserMixin, db.Model):
     @property
     def is_admin(self):
         return self.perfil == "admin"
+
+    @property
+    def is_profissional(self):
+        return self.perfil == "profissional"
 
 
 @login_manager.user_loader
