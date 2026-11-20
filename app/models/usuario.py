@@ -24,6 +24,10 @@ class Usuario(UserMixin, db.Model):
         return check_password_hash(self.senha_hash, senha)
 
     @property
+    def is_cliente(self):
+        return self.perfil == "cliente"
+
+    @property
     def is_admin(self):
         return self.perfil == "admin"
 

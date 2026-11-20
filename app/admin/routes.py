@@ -8,7 +8,8 @@ from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Area, Bloqueio, Disponibilidade, Profissional, Servico, Usuario
 from app.models.agenda import DIAS_SEMANA
-from app.servicos.agenda import ErroAgenda, adicionar_jornada, criar_bloqueio
+from app.servicos.agenda import adicionar_jornada, criar_bloqueio
+from app.servicos.erros import RegraViolada
 
 
 @bp.route("/")
@@ -224,7 +225,7 @@ def adicionar_faixa(profissional_id):
         flash("Horário de trabalho adicionado.", "info")
     except ValueError:
         flash("Horário inválido.", "erro")
-    except ErroAgenda as erro:
+    except RegraViolada as erro:
         flash(str(erro), "erro")
     return redirect(url_for("admin.agenda", profissional_id=profissional.id))
 
@@ -251,7 +252,7 @@ def adicionar_bloqueio(profissional_id):
         flash("Bloqueio criado.", "info")
     except ValueError:
         flash("Data ou hora inválida.", "erro")
-    except ErroAgenda as erro:
+    except RegraViolada as erro:
         flash(str(erro), "erro")
     return redirect(url_for("admin.agenda", profissional_id=profissional.id))
 

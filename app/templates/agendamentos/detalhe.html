@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block titulo %}Agendamento · Raymundo's Barber{% endblock %}
+
+{% block conteudo %}
+  <p><a href="{{ url_for('agendamentos.lista') }}">← Agendamentos</a></p>
+  <h1>{{ agendamento.servico.nome }}</h1>
+
+  <table>
+    <tr><th>Quando</th><td>{{ agendamento.inicio.strftime('%d/%m/%Y %H:%M') }}–{{ agendamento.fim.strftime('%H:%M') }}</td></tr>
+    <tr><th>Profissional</th><td>{{ agendamento.profissional.nome }}</td></tr>
+    <tr><th>Cliente</th><td>{{ agendamento.cliente.nome }}</td></tr>
+    <tr><th>Status</th><td><span class="status {{ agendamento.status }}">{{ agendamento.status }}</span></td></tr>
+  </table>
+
+  <h2>Histórico</h2>
+  <table>
+    <tr><th>Quando</th><th>O que mudou</th><th>Quem</th></tr>
+    {% for registro in agendamento.historico %}
+      <tr>
+        <td>{{ registro.alterado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td>
+          {% if registro.status_anterior %}
+            {{ registro.status_anterior }} → {{ registro.status_novo }}
+          {% else %}
+            criado como {{ registro.status_novo }}
+          {% endif %}
+        </td>
+        <td>{{ registro.alterado_por.nome if registro.alterado_por else '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3"><em>Sem histórico (agendamento feito antes desta versão do sistema).</em></td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

@@ -6,83 +6,121 @@ from flask_login import current_user, login_required
 from app.agendamentos import bp
 from app.auth.decorators import admin_required
 from app.extensions import db
-from app.models import Agendamento, Profissional, Servico
+from app.models import Agendamento, Servico
 from app.servicos.agenda import horarios_livres
-from app.servicos.agendamentos import ErroAgendamento, cancelar, criar_agendamento, mudar_status
+from app.servicos.agendamentos import (
+    agendamentos_visiveis_para,
+    cancelar,
+    criar_agendamento,
+    mudar_status,
+    pode_cancelar,
+    pode_ver,
+)
+from app.servicos.erros import RegraViolada
 
 
 @bp.route("/")
 @login_required
 def lista():
-    # Cada perfil vê só o que lhe cabe.
-    consulta = db.select(Agendamento).order_by(Agendamento.inicio.desc())
-    if current_user.is_profissional:
-        consulta = consulta.filter_by(profissional_id=current_user.profissional.id)
-    elif not current_user.is_admin:
-        consulta = consulta.filter_by(cliente_id=current_user.id)
-    agendamentos = db.session.execute(consulta).scalars().all()
+    agendamentos = agendamentos_visiveis_para(current_user)
     return render_template("agendamentos/lista.html", agendamentos=agendamentos)
+
+
+@bp.route("/<int:agendamento_id>")
+@login_required
+def detalhe(agendamento_id):
+    agendamento = db.get_or_404(Agendamento, agendamento_id)
+    if not pode_ver(current_user, agendamento):
+        abort(403)
+    return render_template("agendamentos/detalhe.html", agendamento=agendamento)
 
 
 @bp.route("/novo", methods=["GET", "POST"])
 @login_required
 def novo():
-    if current_user.perfil != "cliente":
+    if not current_user.is_cliente:
         flash("Só clientes podem agendar.", "erro")
         return redirect(url_for("agendamentos.lista"))
 
-    servicos = db.session.execute(
-        db.select(Servico).filter_by(ativo=True).order_by(Servico.nome)
-    ).scalars().all()
-
-    # Passo 1: escolher o serviço (vem na URL, ?servico_id=).
-    # Passo 2: com o serviço escolhido, escolher o profissional (só quem faz ele) e o dia.
-    # Passo 3: o sistema mostra os horários livres; o cliente clica em um.
-    servico_id = request.values.get("servico_id", type=int)
-    servico = db.session.get(Servico, servico_id) if servico_id else None
-    profissionais = [p for p in servico.profissionais if p.ativo] if servico else []
-
-    profissional_id = request.values.get("profissional_id", type=int)
-    profissional = next((p for p in profissionais if p.id == profissional_id), None)
-    try:
-        dia = date.fromisoformat(request.values.get("data", ""))
-    except ValueError:
-        dia = None
+    # A tela tem 3 passos. Cada passo recarrega a página levando o que já foi escolhido:
+    #   1. serviço  ->  2. profissional e dia  ->  3. clicar num horário livre
+    servico = _servico_escolhido()
+    profissionais = servico.profissionais_ativos if servico else []
+    profissional = _profissional_escolhido(profissionais)
+    dia = _dia_escolhido()
 
     if request.method == "POST":
         try:
             inicio = datetime.fromisoformat(request.form.get("inicio", ""))
+            criar_agendamento(
+                cliente=current_user,
+                servico_id=request.form.get("servico_id", type=int),
+                profissional_id=request.form.get("profissional_id", type=int),
+                inicio=inicio,
+            )
         except ValueError:
             flash("Data e hora inválidas.", "erro")
+        except RegraViolada as erro:
+            # A tela só mostra horários livres, mas alguém pode ter marcado
+            # o mesmo horário enquanto a página estava aberta.
+            flash(str(erro), "erro")
         else:
-            try:
-                # A tela só oferece horários livres, mas a regra é checada de novo aqui:
-                # alguém pode ter marcado o mesmo horário enquanto a página estava aberta.
-                criar_agendamento(current_user, servico_id, profissional_id, inicio)
-            except ErroAgendamento as erro:
-                flash(str(erro), "erro")
-            else:
-                flash("Agendamento criado! Aguarde a confirmação do salão.", "info")
-                return redirect(url_for("agendamentos.lista"))
+            flash("Pedido enviado! Você vai receber um aviso quando o salão confirmar.", "info")
+            return redirect(url_for("agendamentos.lista"))
 
-    livres = horarios_livres(profissional, servico, dia) if (servico and profissional and dia) else None
+    horarios = None
+    if servico and profissional and dia:
+        horarios = horarios_livres(profissional, servico, dia)
+
+    servicos = db.session.execute(
+        db.select(Servico).where(Servico.ativo.is_(True)).order_by(Servico.nome)
+    ).scalars().all()
 
     return render_template(
-        "agendamentos/novo.html", servicos=servicos, servico=servico, profissionais=profissionais,
-        profissional=profissional, dia=dia, livres=livres, hoje=date.today(),
+        "agendamentos/novo.html",
+        servicos=servicos,
+        servico=servico,
+        profissionais=profissionais,
+        profissional=profissional,
+        dia=dia,
+        livres=horarios,
+        hoje=date.today(),
     )
+
+
+def _servico_escolhido():
+    servico_id = request.values.get("servico_id", type=int)
+    if servico_id is None:
+        return None
+    return db.session.get(Servico, servico_id)
+
+
+def _profissional_escolhido(profissionais_do_servico):
+    profissional_id = request.values.get("profissional_id", type=int)
+    for profissional in profissionais_do_servico:
+        if profissional.id == profissional_id:
+            return profissional
+    return None
+
+
+def _dia_escolhido():
+    try:
+        return date.fromisoformat(request.values.get("data", ""))
+    except ValueError:
+        return None
 
 
 @bp.route("/<int:agendamento_id>/cancelar", methods=["POST"])
 @login_required
 def cancelar_agendamento(agendamento_id):
     agendamento = db.get_or_404(Agendamento, agendamento_id)
-    if agendamento.cliente_id != current_user.id and not current_user.is_admin:
+    if not pode_cancelar(current_user, agendamento):
         abort(403)
+
     try:
         cancelar(agendamento, current_user)
         flash("Agendamento cancelado.", "info")
-    except ErroAgendamento as erro:
+    except RegraViolada as erro:
         flash(str(erro), "erro")
     return redirect(url_for("agendamentos.lista"))
 
@@ -91,9 +129,11 @@ def cancelar_agendamento(agendamento_id):
 @admin_required
 def alterar_status(agendamento_id):
     agendamento = db.get_or_404(Agendamento, agendamento_id)
+    novo_status = request.form.get("status", "")
+
     try:
-        mudar_status(agendamento, request.form.get("status", ""))
+        mudar_status(agendamento, novo_status, alterado_por=current_user)
         flash("Status atualizado.", "info")
-    except ErroAgendamento as erro:
+    except RegraViolada as erro:
         flash(str(erro), "erro")
     return redirect(url_for("agendamentos.lista"))

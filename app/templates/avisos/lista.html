@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block titulo %}Avisos · Raymundo's Barber{% endblock %}
+
+{% block conteudo %}
+  <h1>Avisos</h1>
+
+  {% for aviso in avisos %}
+    <p class="aviso-item {% if aviso.id in ids_dos_novos %}novo{% endif %}">
+      <small>{{ aviso.criado_em.strftime('%d/%m/%Y %H:%M') }}</small><br>
+      {{ aviso.mensagem }}
+      {% if aviso.agendamento %}
+        · <a href="{{ url_for('agendamentos.detalhe', agendamento_id=aviso.agendamento.id) }}">ver agendamento</a>
+      {% endif %}
+    </p>
+  {% else %}
+    <p><em>Nenhum aviso por enquanto.</em></p>
+  {% endfor %}
+{% endblock %}

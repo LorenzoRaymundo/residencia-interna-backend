@@ -35,6 +35,10 @@ class Servico(db.Model):
         "Profissional", secondary=profissional_servicos, back_populates="servicos"
     )
 
+    @property
+    def profissionais_ativos(self):
+        return [profissional for profissional in self.profissionais if profissional.ativo]
+
 
 class Profissional(db.Model):
     __tablename__ = "profissionais"

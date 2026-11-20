@@ -5,54 +5,29 @@ from flask import current_app
 
 from app.extensions import db
 from app.models import Agendamento, Bloqueio, Disponibilidade
-from app.models.agendamento import STATUS_ATIVOS
+from app.models.agendamento import STATUS_QUE_OCUPAM_HORARIO
+from app.servicos.erros import RegraViolada
 
 
-class ErroAgenda(Exception):
-    """Regra da agenda violada. A mensagem vai direto para o usuário."""
-
-
-def _sobrepoe(inicio_a, fim_a, inicio_b, fim_b):
-    # Mesma regra do conflito de agendamentos: encostar não conta.
+def _periodos_se_sobrepoem(inicio_a, fim_a, inicio_b, fim_b):
+    # Um começa antes do outro terminar e termina depois do outro começar.
+    # Encostar (um termina 10:30, o outro começa 10:30) não conta como sobreposição.
     return inicio_a < fim_b and fim_a > inicio_b
 
 
-# ---------- Jornada ----------
+# ---------- O que já ocupa o horário ----------
 
-def adicionar_jornada(profissional, dia_semana, hora_inicio, hora_fim):
-    if dia_semana not in range(7):
-        raise ErroAgenda("Dia da semana inválido.")
-    if hora_inicio >= hora_fim:
-        raise ErroAgenda("O horário de início precisa ser antes do fim.")
-    for faixa in profissional.disponibilidades:
-        if faixa.dia_semana == dia_semana and _sobrepoe(
-            faixa.hora_inicio, faixa.hora_fim, hora_inicio, hora_fim
-        ):
-            raise ErroAgenda(
-                f"Esse horário bate com a faixa {faixa.hora_inicio:%H:%M}-{faixa.hora_fim:%H:%M} "
-                f"já cadastrada ({faixa.dia_nome})."
-            )
-    faixa = Disponibilidade(dia_semana=dia_semana, hora_inicio=hora_inicio, hora_fim=hora_fim)  # type: ignore
-    profissional.disponibilidades.append(faixa)
-    db.session.commit()
-    return faixa
-
-
-def dentro_da_jornada(profissional, inicio, fim):
-    """O atendimento inteiro cabe em uma faixa da jornada daquele dia?"""
-    if inicio.date() != fim.date():
-        return False
-    return any(
-        faixa.dia_semana == inicio.weekday()
-        and faixa.hora_inicio <= inicio.time()
-        and fim.time() <= faixa.hora_fim
-        for faixa in profissional.disponibilidades
+def tem_agendamento_no_periodo(profissional_id, inicio, fim):
+    consulta = db.select(Agendamento).where(
+        Agendamento.profissional_id == profissional_id,
+        Agendamento.status.in_(STATUS_QUE_OCUPAM_HORARIO),
+        Agendamento.inicio < fim,
+        Agendamento.fim > inicio,
     )
+    return db.session.execute(consulta).first() is not None
 
 
-# ---------- Bloqueios ----------
-
-def tem_bloqueio(profissional_id, inicio, fim):
+def tem_bloqueio_no_periodo(profissional_id, inicio, fim):
     consulta = db.select(Bloqueio).where(
         Bloqueio.profissional_id == profissional_id,
         Bloqueio.inicio < fim,
@@ -61,26 +36,55 @@ def tem_bloqueio(profissional_id, inicio, fim):
     return db.session.execute(consulta).first() is not None
 
 
+# ---------- Jornada de trabalho ----------
+
+def adicionar_jornada(profissional, dia_semana, hora_inicio, hora_fim):
+    if dia_semana not in range(7):
+        raise RegraViolada("Dia da semana inválido.")
+    if hora_inicio >= hora_fim:
+        raise RegraViolada("O horário de início precisa ser antes do fim.")
+
+    for faixa in profissional.disponibilidades:
+        mesmo_dia = faixa.dia_semana == dia_semana
+        if mesmo_dia and _periodos_se_sobrepoem(faixa.hora_inicio, faixa.hora_fim, hora_inicio, hora_fim):
+            raise RegraViolada(
+                f"Esse horário bate com a faixa {faixa.hora_inicio:%H:%M}-{faixa.hora_fim:%H:%M} "
+                f"já cadastrada ({faixa.dia_nome})."
+            )
+
+    faixa = Disponibilidade(dia_semana=dia_semana, hora_inicio=hora_inicio, hora_fim=hora_fim)  # type: ignore
+    profissional.disponibilidades.append(faixa)
+    db.session.commit()
+    return faixa
+
+
+def dentro_da_jornada(profissional, inicio, fim):
+    """O atendimento inteiro cabe em uma das faixas de trabalho daquele dia?"""
+    if inicio.date() != fim.date():
+        return False
+
+    for faixa in profissional.disponibilidades:
+        mesmo_dia = faixa.dia_semana == inicio.weekday()
+        cabe_na_faixa = faixa.hora_inicio <= inicio.time() and fim.time() <= faixa.hora_fim
+        if mesmo_dia and cabe_na_faixa:
+            return True
+    return False
+
+
+# ---------- Bloqueios ----------
+
 def criar_bloqueio(profissional, inicio, fim, motivo):
     motivo = (motivo or "").strip()
     if not motivo:
-        raise ErroAgenda("Informe o motivo do bloqueio.")
+        raise RegraViolada("Informe o motivo do bloqueio.")
     if inicio >= fim:
-        raise ErroAgenda("O início do bloqueio precisa ser antes do fim.")
+        raise RegraViolada("O início do bloqueio precisa ser antes do fim.")
+
     # Não deixa bloquear por cima de cliente já marcado: o admin decide antes
-    # se cancela ou remarca, para ninguém aparecer no salão e dar com a porta fechada.
-    ocupado = db.session.execute(
-        db.select(Agendamento).where(
-            Agendamento.profissional_id == profissional.id,
-            Agendamento.status.in_(STATUS_ATIVOS),
-            Agendamento.inicio < fim,
-            Agendamento.fim > inicio,
-        )
-    ).first()
-    if ocupado:
-        raise ErroAgenda(
-            "Há agendamentos ativos nesse período. Cancele-os antes de bloquear."
-        )
+    # se cancela ou remarca, para ninguém chegar no salão e não ser atendido.
+    if tem_agendamento_no_periodo(profissional.id, inicio, fim):
+        raise RegraViolada("Há agendamentos ativos nesse período. Cancele-os antes de bloquear.")
+
     bloqueio = Bloqueio(inicio=inicio, fim=fim, motivo=motivo)  # type: ignore
     profissional.bloqueios.append(bloqueio)
     db.session.commit()
@@ -90,16 +94,12 @@ def criar_bloqueio(profissional, inicio, fim, motivo):
 # ---------- Horários livres ----------
 
 def horarios_livres(profissional, servico, data):
-    """Lista os horários de início possíveis para o serviço naquele dia.
+    """Lista os horários em que o cliente pode começar o serviço naquele dia.
 
-    Um horário é livre quando: está dentro da jornada, o serviço inteiro cabe
-    antes do fim da faixa, não bate em bloqueio nem em outro agendamento
-    e está no futuro.
+    Um horário é livre quando o serviço inteiro cabe na jornada, não bate em
+    bloqueio nem em outro agendamento e ainda não passou.
     """
-    # Import aqui dentro para evitar import circular (agendamentos importa agenda).
-    from app.servicos.agendamentos import tem_conflito
-
-    passo = timedelta(minutes=current_app.config["INTERVALO_HORARIOS_MINUTOS"])
+    intervalo = timedelta(minutes=current_app.config["INTERVALO_HORARIOS_MINUTOS"])
     duracao = timedelta(minutes=servico.duracao_minutos)
     agora = datetime.now()
 
@@ -107,15 +107,18 @@ def horarios_livres(profissional, servico, data):
     for faixa in profissional.disponibilidades:
         if faixa.dia_semana != data.weekday():
             continue
+
         inicio = datetime.combine(data, faixa.hora_inicio)
-        limite = datetime.combine(data, faixa.hora_fim)
-        while inicio + duracao <= limite:
+        fim_da_faixa = datetime.combine(data, faixa.hora_fim)
+
+        while inicio + duracao <= fim_da_faixa:
             fim = inicio + duracao
-            if (
-                inicio > agora
-                and not tem_bloqueio(profissional.id, inicio, fim)
-                and not tem_conflito(profissional.id, inicio, fim)
-            ):
+            ja_passou = inicio <= agora
+            bloqueado = tem_bloqueio_no_periodo(profissional.id, inicio, fim)
+            ocupado = tem_agendamento_no_periodo(profissional.id, inicio, fim)
+
+            if not ja_passou and not bloqueado and not ocupado:
                 livres.append(inicio)
-            inicio += passo
+            inicio += intervalo
+
     return sorted(livres)

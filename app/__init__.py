@@ -4,23 +4,31 @@ from flask import Flask
 from app.config import Config
 from app.extensions import db, login_manager
 
-# cria o app, inicializa o banco de dados e o login manager, registra os blueprints e adiciona o comando init-db
 def create_app(config_class=Config):
+    """Cria o app: carrega a configuração, liga o banco e o login e registra as partes do sistema."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+
+    # JSON da API mais fácil de ler: mantém a ordem dos campos e os acentos.
+    app.json.sort_keys = False  # type: ignore
+    app.json.ensure_ascii = False  # type: ignore
 
     db.init_app(app)
     login_manager.init_app(app)
 
     from app.admin import bp as admin_bp
     from app.agendamentos import bp as agendamentos_bp
+    from app.api import bp as api_bp
     from app.auth import bp as auth_bp
+    from app.avisos import bp as avisos_bp
     from app.main import bp as main_bp
 
-    app.register_blueprint(main_bp)
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(admin_bp)
+    app.register_blueprint(main_bp)       # página inicial
+    app.register_blueprint(auth_bp)       # login, cadastro, logout
+    app.register_blueprint(admin_bp)      # painel do administrador
     app.register_blueprint(agendamentos_bp)
+    app.register_blueprint(avisos_bp)     # confirmações automáticas
+    app.register_blueprint(api_bp)        # mesma coisa em JSON, em /api
 
     app.cli.add_command(init_db)
 

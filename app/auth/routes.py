@@ -1,18 +1,12 @@
 from urllib.parse import urlsplit
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from flask_login.utils import login_url
 
 from app.auth import bp
-from app.extensions import db
-from app.models import Usuario
-
-
-def _destino_seguro(destino):
-    # Só aceita caminhos relativos, para evitar open redirect.
-    if destino and destino.startswith("/") and not urlsplit(destino).netloc:
-        return destino
-    return url_for("main.landing")
+from app.extensions import login_manager
+from app.servicos.usuarios import autenticar, cadastrar_cliente, problemas_no_cadastro
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -20,58 +14,44 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.landing"))
 
-    if request.method == "POST":
-        email = request.form.get("email", "").strip()
-        senha = request.form.get("senha", "")
-        usuario = db.session.execute(
-            db.select(Usuario).filter_by(email=email)
-        ).scalar_one_or_none()
+    if request.method == "GET":
+        return render_template("auth/login.html")
 
-        if usuario is None or not usuario.checar_senha(senha):
-            flash("E-mail ou senha inválidos.", "erro")
-            return render_template("auth/login.html", email=email), 401
+    email = request.form.get("email", "").strip()
+    senha = request.form.get("senha", "")
+    usuario = autenticar(email, senha)
 
-        login_user(usuario, remember=bool(request.form.get("lembrar")))
-        return redirect(_destino_seguro(request.args.get("next")))
+    if usuario is None:
+        flash("E-mail ou senha inválidos.", "erro")
+        return render_template("auth/login.html", email=email), 401
 
-    return render_template("auth/login.html")
+    lembrar = bool(request.form.get("lembrar"))
+    login_user(usuario, remember=lembrar)
+    return redirect(_destino_seguro(request.args.get("next")))
 
 
 @bp.route("/registro", methods=["GET", "POST"])
 def registro():
-    # Cadastro público: sempre cria cliente. Admin e profissional só o admin cria.
     if current_user.is_authenticated:
         return redirect(url_for("main.landing"))
 
-    if request.method == "POST":
-        nome = request.form.get("nome", "").strip()
-        email = request.form.get("email", "").strip()
-        senha = request.form.get("senha", "")
+    if request.method == "GET":
+        return render_template("auth/registro.html")
 
-        erros = []
-        if not nome:
-            erros.append("Informe seu nome.")
-        if "@" not in email:
-            erros.append("Informe um e-mail válido.")
-        elif db.session.execute(db.select(Usuario).filter_by(email=email)).scalar_one_or_none():
-            erros.append("Esse e-mail já está cadastrado.")
-        if len(senha) < 6:
-            erros.append("A senha precisa ter pelo menos 6 caracteres.")
+    nome = request.form.get("nome", "").strip()
+    email = request.form.get("email", "").strip()
+    senha = request.form.get("senha", "")
 
-        if erros:
-            for erro in erros:
-                flash(erro, "erro")
-            return render_template("auth/registro.html", nome=nome, email=email), 400
+    problemas = problemas_no_cadastro(nome, email, senha)
+    if problemas:
+        for problema in problemas:
+            flash(problema, "erro")
+        return render_template("auth/registro.html", nome=nome, email=email), 400
 
-        usuario = Usuario(nome=nome, email=email, perfil="cliente")  # type: ignore
-        usuario.set_senha(senha)
-        db.session.add(usuario)
-        db.session.commit()
-        login_user(usuario)
-        flash("Conta criada. Bem-vindo!", "info")
-        return redirect(url_for("main.landing"))
-
-    return render_template("auth/registro.html")
+    usuario = cadastrar_cliente(nome, email, senha)
+    login_user(usuario)
+    flash("Conta criada. Bem-vindo!", "info")
+    return redirect(url_for("main.landing"))
 
 
 @bp.route("/logout", methods=["POST"])
@@ -80,3 +60,20 @@ def logout():
     logout_user()
     flash("Você saiu da sua conta.", "info")
     return redirect(url_for("main.landing"))
+
+
+@login_manager.unauthorized_handler
+def quando_precisa_de_login():
+    # A API responde com erro 401 em JSON; as telas mandam para a página de login.
+    if request.path.startswith("/api/"):
+        abort(401)
+
+    flash(login_manager.login_message, "erro")
+    return redirect(login_url("auth.login", next_url=request.url))
+
+
+def _destino_seguro(destino):
+    # Só aceita caminhos do próprio site, para ninguém usar o login para mandar o usuário a outro site.
+    if destino and destino.startswith("/") and not urlsplit(destino).netloc:
+        return destino
+    return url_for("main.landing")

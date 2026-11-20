@@ -44,5 +44,28 @@ O banco fica em `instance/salao.db`. Depois de atualizar o código, rode `init-d
 | GET, POST | `/agendamentos/novo` | Cliente agenda: escolhe serviço, profissional e dia, e clica num horário livre |
 | POST | `/agendamentos/<id>/cancelar` | Cancela (dono até 2h antes; admin sempre) |
 | POST | `/agendamentos/<id>/status` | Admin confirma ou conclui |
+| GET | `/agendamentos/<id>` | Detalhe do agendamento, com o histórico de status |
+| GET | `/avisos/` | Avisos automáticos (pedido recebido, confirmado, cancelado...) |
 
 As rotas `/admin` exigem perfil `admin`. Profissionais entram pelo mesmo `/login`, com o e-mail e a senha cadastrados pelo admin.
+
+## API (JSON)
+
+As mesmas funções também existem em JSON, em `/api/...`. A lista completa está na seção 10 do [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
+
+As rotas `GET` dá para abrir direto no navegador (se você estiver logado no site, a API usa o mesmo login). Por exemplo: http://127.0.0.1:5000/api/servicos
+
+Para as outras, no PowerShell, com o servidor rodando:
+
+```powershell
+# Guarda o login entre um comando e outro
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$api = "http://127.0.0.1:5000/api"
+
+Invoke-RestMethod "$api/auth/login" -Method Post -WebSession $s -ContentType "application/json" -Body '{"email": "admin", "senha": "admin"}'
+Invoke-RestMethod "$api/agendamentos" -WebSession $s
+Invoke-RestMethod "$api/agendamentos/1/status" -Method Patch -WebSession $s -ContentType "application/json" -Body '{"status": "confirmado"}'
+Invoke-RestMethod "$api/avisos" -WebSession $s
+```
+
+Erros voltam como `{"erro": "mensagem"}` com o código HTTP certo (400, 401, 403 ou 404).

@@ -4,7 +4,7 @@
 
 {% block conteudo %}
   <h1>{{ "Agendamentos" if current_user.is_admin else ("Minha agenda" if current_user.is_profissional else "Meus agendamentos") }}</h1>
-  {% if current_user.perfil == 'cliente' %}
+  {% if current_user.is_cliente %}
     <a class="botao" href="{{ url_for('agendamentos.novo') }}">Novo agendamento</a>
   {% endif %}
 
@@ -12,15 +12,15 @@
     <tr>
       <th>Quando</th><th>Serviço</th>
       {% if not current_user.is_profissional %}<th>Profissional</th>{% endif %}
-      {% if current_user.perfil != 'cliente' %}<th>Cliente</th>{% endif %}
+      {% if not current_user.is_cliente %}<th>Cliente</th>{% endif %}
       <th>Status</th><th></th>
     </tr>
     {% for a in agendamentos %}
       <tr>
         <td>{{ a.inicio.strftime('%d/%m/%Y %H:%M') }}–{{ a.fim.strftime('%H:%M') }}</td>
-        <td>{{ a.servico.nome }}</td>
+        <td><a href="{{ url_for('agendamentos.detalhe', agendamento_id=a.id) }}">{{ a.servico.nome }}</a></td>
         {% if not current_user.is_profissional %}<td>{{ a.profissional.nome }}</td>{% endif %}
-        {% if current_user.perfil != 'cliente' %}<td>{{ a.cliente.nome }}</td>{% endif %}
+        {% if not current_user.is_cliente %}<td>{{ a.cliente.nome }}</td>{% endif %}
         <td><span class="status {{ a.status }}">{{ a.status }}</span></td>
         <td class="acoes">
           {% if current_user.is_admin %}

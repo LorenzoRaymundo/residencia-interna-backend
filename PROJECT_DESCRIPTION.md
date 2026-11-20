@@ -103,7 +103,8 @@ Cada tabela abaixo será implementada como uma classe de modelo SQLAlchemy (`db.
 | `disponibilidades` | id, profissional_id, dia_semana, hora_inicio, hora_fim |
 | `bloqueios` | id, profissional_id, inicio, fim, motivo |
 | `agendamentos` | id, cliente_id, profissional_id, servico_id, inicio, fim, status, criado_em |
-| `historico_agendamentos` | id, agendamento_id, status_anterior, status_novo, alterado_em |
+| `historico_agendamentos` | id, agendamento_id, status_anterior, status_novo, alterado_em, alterado_por_id |
+| `avisos` | id, usuario_id, agendamento_id, mensagem, criado_em, lido |
 
 Relacionamentos principais: um serviço pertence a uma área; profissionais e serviços se relacionam de muitos para muitos; um agendamento liga um cliente, um profissional e um serviço em um intervalo de tempo.
 
@@ -160,26 +161,49 @@ Regras (em `app/servicos/agenda.py`):
 - **Horários livres:** para o serviço e o dia escolhidos, o sistema percorre cada faixa da jornada de `INTERVALO_HORARIOS_MINUTOS` (30 min, em `config.py`) em 30 min e oferece o horário se o serviço inteiro couber na faixa, não bater em bloqueio nem em outro agendamento e estiver no futuro.
 - **Na criação do agendamento** as mesmas regras são checadas de novo (jornada, bloqueio, conflito), porque outra pessoa pode ter marcado o horário enquanto a tela estava aberta.
 
-Ainda não implementado (Sprint 4): histórico de mudanças de status e confirmações automáticas.
+## 9.2 Histórico e confirmações automáticas (Sprint 4)
 
-## 10. API (proposta de endpoints)
+| Tela | Rota | Quem |
+|---|---|---|
+| Detalhe do agendamento, com histórico | `/agendamentos/<id>` (clique no nome do serviço na lista) | dono, profissional do horário ou admin |
+| Avisos | `/avisos/` (link "Avisos" no topo, com a quantidade de não lidos) | qualquer usuário logado |
+
+- **Histórico:** toda mudança de status grava uma linha em `historico_agendamentos` com o status anterior, o novo, quando e quem mudou. A criação é a primeira linha (sem status anterior).
+- **Confirmações automáticas:** a cada mudança o sistema grava um aviso (`avisos`) para o cliente: pedido recebido, confirmado, cancelado ou concluído. O profissional recebe aviso de agendamento novo e de cancelamento. Faz o papel de um e-mail de confirmação, sem depender de servidor de e-mail.
+- O agendamento, a linha do histórico e o aviso são gravados juntos, no mesmo `commit`: ou ficam os três, ou nenhum.
+- Regras em `app/servicos/agendamentos.py` (histórico) e `app/servicos/avisos.py` (mensagens).
+
+## 10. API REST (JSON)
+
+Implementada na Sprint 4, em `app/api/`. Usa as mesmas regras das telas (`app/servicos/`); só muda a entrada e a saída, que são JSON. O login é por sessão (cookie), o mesmo das telas.
 
 | Método | Rota | Descrição | Acesso |
 |---|---|---|---|
-| POST | `/api/auth/registro` | Cadastro de cliente | público |
-| POST | `/api/auth/login` | Login | público |
+| POST | `/api/auth/registro` | Cadastro de cliente (`nome`, `email`, `senha`) | público |
+| POST | `/api/auth/login` | Login (`email`, `senha`) | público |
 | POST | `/api/auth/logout` | Logout | autenticado |
 | GET | `/api/areas` | Lista áreas do salão | público |
-| GET | `/api/servicos` | Lista serviços (filtro por área) | público |
-| GET | `/api/profissionais` | Lista profissionais (filtro por serviço) | público |
+| GET | `/api/servicos?area_id=` | Lista serviços ativos (filtro opcional por área) | público |
+| GET | `/api/profissionais?servico_id=` | Lista profissionais ativos (filtro opcional por serviço) | público |
 | GET | `/api/profissionais/<id>/horarios?data=AAAA-MM-DD&servico_id=` | Horários livres | público |
-| POST | `/api/agendamentos` | Cria agendamento | cliente |
-| GET | `/api/agendamentos` | Lista agendamentos (do cliente ou todos, se admin) | autenticado |
-| GET | `/api/agendamentos/<id>` | Detalha agendamento | dono ou admin |
+| POST | `/api/agendamentos` | Cria agendamento (`servico_id`, `profissional_id`, `inicio`) | cliente |
+| GET | `/api/agendamentos` | Lista agendamentos (cliente: os seus; profissional: a sua agenda; admin: todos) | autenticado |
+| GET | `/api/agendamentos/<id>` | Detalha agendamento, com histórico | dono, profissional ou admin |
 | PATCH | `/api/agendamentos/<id>/cancelar` | Cancela agendamento | dono ou admin |
-| PATCH | `/api/agendamentos/<id>/status` | Altera status (confirmar, concluir) | admin |
-| POST | `/api/bloqueios` | Cria bloqueio de horário | admin |
-| CRUD | `/api/servicos`, `/api/profissionais`, `/api/areas` | Gestão do catálogo | admin |
+| PATCH | `/api/agendamentos/<id>/status` | Altera status (`{"status": "confirmado"}`) | admin |
+| POST | `/api/bloqueios` | Cria bloqueio (`profissional_id`, `inicio`, `fim`, `motivo`) | admin |
+| GET | `/api/avisos` | Confirmações automáticas do usuário logado | autenticado |
+
+Erros sempre no formato `{"erro": "mensagem"}` (o cadastro inválido também traz `"detalhes"` com a lista de problemas):
+
+| Código | Quando |
+|---|---|
+| 400 | dados inválidos ou regra de negócio não cumprida (ex.: horário ocupado) |
+| 401 | precisa fazer login |
+| 403 | logado, mas sem permissão |
+| 404 | não existe |
+
+Decisão: o CRUD do catálogo (áreas, serviços, profissionais) **não** foi repetido na API. O painel `/admin` já faz isso e só o administrador usa; a API cobre o que o cliente e a recepção usam no dia a dia.
 
 ## 11. Cronograma
 
@@ -207,10 +231,11 @@ residencia-backend/
 │   ├── admin/               # telas de cadastro (áreas, serviços, profissionais)
 │   ├── agendamentos/        # telas de agendamento
 │   ├── auth/                # login, registro, Flask-Login
-│   ├── api/                 # blueprints das rotas da API
+│   ├── api/                 # API REST em JSON (formatos.py converte entrada/saída, erros.py padroniza os erros)
+│   ├── avisos/              # tela de avisos (confirmações automáticas)
 │   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login
 │   ├── models/              # modelos SQLAlchemy (usuarios, agendamentos, ...)
-│   ├── servicos/            # regras de negócio: agendamentos.py (conflito, status, cancelamento) e agenda.py (jornada, bloqueios, horários livres)
+│   ├── servicos/            # regras de negócio: agendamentos.py, agenda.py, avisos.py, usuarios.py e erros.py (RegraViolada)
 │   └── config.py            # URI do SQLite e configurações por ambiente
 ├── requirements.txt         # Flask, Flask-Login, Flask-SQLAlchemy, Flask-Migrate
 ├── README.md

@@ -102,3 +102,6 @@ input[type="time"] { padding: 0.5rem; font: inherit; }
 .horarios { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .horarios button { margin-top: 0; }
 form.em-linha select { width: auto; }
+
+.aviso-item { padding: 0.5rem; border-bottom: 1px solid #ddd; margin: 0; }
+.aviso-item.novo { background: #fff8e1; }
