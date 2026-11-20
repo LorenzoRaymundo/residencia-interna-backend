@@ -5,6 +5,7 @@ from flask import current_app
 from app.extensions import db
 from app.models import Agendamento, Profissional, Servico
 from app.models.agendamento import STATUS_ATIVOS
+from app.servicos.agenda import dentro_da_jornada, tem_bloqueio
 
 # Para onde cada status pode ir. O que não está aqui é proibido.
 TRANSICOES = {
@@ -48,6 +49,10 @@ def criar_agendamento(cliente, servico_id, profissional_id, inicio):
         raise ErroAgendamento("Escolha um horário no futuro.")
 
     fim = inicio + timedelta(minutes=servico.duracao_minutos)
+    if not dentro_da_jornada(profissional, inicio, fim):
+        raise ErroAgendamento(f"{profissional.nome} não atende nesse horário.")
+    if tem_bloqueio(profissional.id, inicio, fim):
+        raise ErroAgendamento(f"{profissional.nome} não estará disponível nesse horário.")
     if tem_conflito(profissional.id, inicio, fim):
         raise ErroAgendamento("Esse horário já está ocupado. Escolha outro.")
 

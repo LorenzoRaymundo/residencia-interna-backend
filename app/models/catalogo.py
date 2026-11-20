@@ -49,6 +49,16 @@ class Profissional(db.Model):
         "Servico", secondary=profissional_servicos, back_populates="profissionais",
         order_by="Servico.nome",
     )
+    # Jornada (dias/horários em que trabalha) e bloqueios (folgas, intervalos).
+    # cascade: apagar uma faixa ou bloqueio pela lista também apaga do banco.
+    disponibilidades = db.relationship(
+        "Disponibilidade", back_populates="profissional", cascade="all, delete-orphan",
+        order_by="[Disponibilidade.dia_semana, Disponibilidade.hora_inicio]",
+    )
+    bloqueios = db.relationship(
+        "Bloqueio", back_populates="profissional", cascade="all, delete-orphan",
+        order_by="Bloqueio.inicio",
+    )
 
     @property
     def nome(self):

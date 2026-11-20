@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -7,6 +7,7 @@ from app.agendamentos import bp
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Agendamento, Profissional, Servico
+from app.servicos.agenda import horarios_livres
 from app.servicos.agendamentos import ErroAgendamento, cancelar, criar_agendamento, mudar_status
 
 
@@ -35,10 +36,18 @@ def novo():
     ).scalars().all()
 
     # Passo 1: escolher o serviço (vem na URL, ?servico_id=).
-    # Passo 2: com o serviço escolhido, mostrar só quem faz ele.
+    # Passo 2: com o serviço escolhido, escolher o profissional (só quem faz ele) e o dia.
+    # Passo 3: o sistema mostra os horários livres; o cliente clica em um.
     servico_id = request.values.get("servico_id", type=int)
     servico = db.session.get(Servico, servico_id) if servico_id else None
     profissionais = [p for p in servico.profissionais if p.ativo] if servico else []
+
+    profissional_id = request.values.get("profissional_id", type=int)
+    profissional = next((p for p in profissionais if p.id == profissional_id), None)
+    try:
+        dia = date.fromisoformat(request.values.get("data", ""))
+    except ValueError:
+        dia = None
 
     if request.method == "POST":
         try:
@@ -47,17 +56,20 @@ def novo():
             flash("Data e hora inválidas.", "erro")
         else:
             try:
-                criar_agendamento(
-                    current_user, servico_id, request.form.get("profissional_id", type=int), inicio
-                )
+                # A tela só oferece horários livres, mas a regra é checada de novo aqui:
+                # alguém pode ter marcado o mesmo horário enquanto a página estava aberta.
+                criar_agendamento(current_user, servico_id, profissional_id, inicio)
             except ErroAgendamento as erro:
                 flash(str(erro), "erro")
             else:
                 flash("Agendamento criado! Aguarde a confirmação do salão.", "info")
                 return redirect(url_for("agendamentos.lista"))
 
+    livres = horarios_livres(profissional, servico, dia) if (servico and profissional and dia) else None
+
     return render_template(
         "agendamentos/novo.html", servicos=servicos, servico=servico, profissionais=profissionais,
+        profissional=profissional, dia=dia, livres=livres, hoje=date.today(),
     )
 
 

@@ -1,3 +1,4 @@
+from datetime import datetime, time
 from decimal import Decimal, InvalidOperation
 
 from flask import flash, redirect, render_template, request, url_for
@@ -5,7 +6,9 @@ from flask import flash, redirect, render_template, request, url_for
 from app.admin import bp
 from app.auth.decorators import admin_required
 from app.extensions import db
-from app.models import Area, Profissional, Servico, Usuario
+from app.models import Area, Bloqueio, Disponibilidade, Profissional, Servico, Usuario
+from app.models.agenda import DIAS_SEMANA
+from app.servicos.agenda import ErroAgenda, adicionar_jornada, criar_bloqueio
 
 
 @bp.route("/")
@@ -194,3 +197,71 @@ def profissional_form(profissional_id=None):
         "admin/profissional_form.html", profissional=profissional,
         servicos=servicos, dados=None, marcados=marcados,
     )
+
+
+# ---------- Agenda do profissional (jornada e bloqueios) ----------
+
+@bp.route("/profissionais/<int:profissional_id>/agenda")
+@admin_required
+def agenda(profissional_id):
+    profissional = db.get_or_404(Profissional, profissional_id)
+    # Bloqueios que já passaram não interessam mais na tela.
+    bloqueios = [b for b in profissional.bloqueios if b.fim > datetime.now()]
+    return render_template(
+        "admin/agenda.html", profissional=profissional, bloqueios=bloqueios, dias=DIAS_SEMANA,
+    )
+
+
+@bp.route("/profissionais/<int:profissional_id>/jornada", methods=["POST"])
+@admin_required
+def adicionar_faixa(profissional_id):
+    profissional = db.get_or_404(Profissional, profissional_id)
+    try:
+        hora_inicio = time.fromisoformat(request.form.get("hora_inicio", ""))
+        hora_fim = time.fromisoformat(request.form.get("hora_fim", ""))
+        dia = request.form.get("dia_semana", type=int)
+        adicionar_jornada(profissional, dia, hora_inicio, hora_fim)
+        flash("Horário de trabalho adicionado.", "info")
+    except ValueError:
+        flash("Horário inválido.", "erro")
+    except ErroAgenda as erro:
+        flash(str(erro), "erro")
+    return redirect(url_for("admin.agenda", profissional_id=profissional.id))
+
+
+@bp.route("/jornada/<int:faixa_id>/excluir", methods=["POST"])
+@admin_required
+def excluir_faixa(faixa_id):
+    faixa = db.get_or_404(Disponibilidade, faixa_id)
+    profissional_id = faixa.profissional_id
+    db.session.delete(faixa)
+    db.session.commit()
+    flash("Horário de trabalho removido.", "info")
+    return redirect(url_for("admin.agenda", profissional_id=profissional_id))
+
+
+@bp.route("/profissionais/<int:profissional_id>/bloqueios", methods=["POST"])
+@admin_required
+def adicionar_bloqueio(profissional_id):
+    profissional = db.get_or_404(Profissional, profissional_id)
+    try:
+        inicio = datetime.fromisoformat(request.form.get("inicio", ""))
+        fim = datetime.fromisoformat(request.form.get("fim", ""))
+        criar_bloqueio(profissional, inicio, fim, request.form.get("motivo"))
+        flash("Bloqueio criado.", "info")
+    except ValueError:
+        flash("Data ou hora inválida.", "erro")
+    except ErroAgenda as erro:
+        flash(str(erro), "erro")
+    return redirect(url_for("admin.agenda", profissional_id=profissional.id))
+
+
+@bp.route("/bloqueios/<int:bloqueio_id>/excluir", methods=["POST"])
+@admin_required
+def excluir_bloqueio(bloqueio_id):
+    bloqueio = db.get_or_404(Bloqueio, bloqueio_id)
+    profissional_id = bloqueio.profissional_id
+    db.session.delete(bloqueio)
+    db.session.commit()
+    flash("Bloqueio removido.", "info")
+    return redirect(url_for("admin.agenda", profissional_id=profissional_id))

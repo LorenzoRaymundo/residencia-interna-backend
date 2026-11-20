@@ -7,3 +7,5 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Cliente só pode cancelar até essa antecedência (admin pode sempre).
     CANCELAMENTO_HORAS_MINIMAS = 2
+    # De quantos em quantos minutos os horários livres são oferecidos ao cliente.
+    INTERVALO_HORARIOS_MINUTOS = 30

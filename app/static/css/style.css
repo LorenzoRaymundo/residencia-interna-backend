@@ -97,3 +97,8 @@ td.acoes { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .status.confirmado { background: #e3f4e1; }
 .status.cancelado { background: #fde8e8; }
 .status.concluido { background: #e8f0fe; }
+
+input[type="time"] { padding: 0.5rem; font: inherit; }
+.horarios { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.horarios button { margin-top: 0; }
+form.em-linha select { width: auto; }

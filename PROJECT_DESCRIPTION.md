@@ -144,7 +144,23 @@ Regras (em `app/servicos/agendamentos.py`, fora das rotas):
 - **Transições de status:** `pendente → confirmado | cancelado`, `confirmado → concluido | cancelado`. `cancelado` e `concluido` são finais.
 - **Cancelamento:** o cliente só cancela até `CANCELAMENTO_HORAS_MINIMAS` (2 h, em `config.py`) antes; o admin cancela a qualquer momento.
 
-Ainda não implementado (Sprint 3+): jornada de trabalho, bloqueios e histórico de status.
+## 9.1 Agenda do profissional: jornada, bloqueios e horários livres (Sprint 3)
+
+| Tela / ação | Rota | Quem |
+|---|---|---|
+| Agenda do profissional | `/admin/profissionais/<id>/agenda` | admin (link "Agenda" na lista de profissionais) |
+| Adicionar / remover faixa de trabalho | `POST /admin/profissionais/<id>/jornada`, `POST /admin/jornada/<id>/excluir` | admin |
+| Adicionar / remover bloqueio | `POST /admin/profissionais/<id>/bloqueios`, `POST /admin/bloqueios/<id>/excluir` | admin |
+| Agendar (agora em 3 passos) | `/agendamentos/novo` | cliente: serviço → profissional e dia → clica num horário livre |
+
+Regras (em `app/servicos/agenda.py`):
+
+- **Jornada:** cada profissional tem faixas por dia da semana (`disponibilidades`). Pode ter mais de uma por dia (ex.: 09:00–12:00 e 13:00–18:00, deixando o almoço fora). Faixas do mesmo dia não podem se sobrepor. Sem jornada cadastrada, ninguém consegue agendar com o profissional.
+- **Bloqueio:** período com início, fim e motivo (folga, consulta, manutenção). Não pode ser criado por cima de agendamento `pendente`/`confirmado`: o admin cancela ou remarca antes.
+- **Horários livres:** para o serviço e o dia escolhidos, o sistema percorre cada faixa da jornada de `INTERVALO_HORARIOS_MINUTOS` (30 min, em `config.py`) em 30 min e oferece o horário se o serviço inteiro couber na faixa, não bater em bloqueio nem em outro agendamento e estiver no futuro.
+- **Na criação do agendamento** as mesmas regras são checadas de novo (jornada, bloqueio, conflito), porque outra pessoa pode ter marcado o horário enquanto a tela estava aberta.
+
+Ainda não implementado (Sprint 4): histórico de mudanças de status e confirmações automáticas.
 
 ## 10. API (proposta de endpoints)
 
@@ -194,7 +210,7 @@ residencia-backend/
 │   ├── api/                 # blueprints das rotas da API
 │   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login
 │   ├── models/              # modelos SQLAlchemy (usuarios, agendamentos, ...)
-│   ├── servicos/            # regras de negócio (agenda, conflitos, cancelamento)
+│   ├── servicos/            # regras de negócio: agendamentos.py (conflito, status, cancelamento) e agenda.py (jornada, bloqueios, horários livres)
 │   └── config.py            # URI do SQLite e configurações por ambiente
 ├── requirements.txt         # Flask, Flask-Login, Flask-SQLAlchemy, Flask-Migrate
 ├── README.md

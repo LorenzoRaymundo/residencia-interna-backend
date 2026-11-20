@@ -20,26 +20,44 @@
       <button type="submit" class="secundario">Ver profissionais</button>
     </form>
 
-    {# Passo 2: profissional e horário #}
+    {# Passo 2: profissional e dia #}
     {% if servico %}
       {% if profissionais %}
-        <form method="post">
+        <form method="get">
           <input type="hidden" name="servico_id" value="{{ servico.id }}">
 
           <label for="profissional_id">Profissional</label>
           <select id="profissional_id" name="profissional_id" required>
             {% for p in profissionais %}
-              <option value="{{ p.id }}" {% if request.form.get('profissional_id')|int == p.id %}selected{% endif %}>{{ p.nome }}</option>
+              <option value="{{ p.id }}" {% if profissional and profissional.id == p.id %}selected{% endif %}>{{ p.nome }}</option>
             {% endfor %}
           </select>
 
-          <label for="inicio">Data e hora</label>
-          <input id="inicio" name="inicio" type="datetime-local" step="900" value="{{ request.form.get('inicio', '') }}" required>
+          <label for="data">Dia</label>
+          <input id="data" name="data" type="date" min="{{ hoje.isoformat() }}"
+                 value="{{ dia.isoformat() if dia else '' }}" required>
 
-          <button type="submit">Agendar</button>
+          <button type="submit" class="secundario">Ver horários livres</button>
         </form>
       {% else %}
         <p><em>Nenhum profissional faz esse serviço no momento.</em></p>
+      {% endif %}
+    {% endif %}
+
+    {# Passo 3: horários livres. Cada botão já envia o horário escolhido. #}
+    {% if livres is not none %}
+      <h2>Horários livres em {{ dia.strftime('%d/%m/%Y') }}</h2>
+      {% if livres %}
+        <form method="post" class="horarios">
+          <input type="hidden" name="servico_id" value="{{ servico.id }}">
+          <input type="hidden" name="profissional_id" value="{{ profissional.id }}">
+          <input type="hidden" name="data" value="{{ dia.isoformat() }}">
+          {% for h in livres %}
+            <button name="inicio" value="{{ h.isoformat(timespec='minutes') }}">{{ h.strftime('%H:%M') }}</button>
+          {% endfor %}
+        </form>
+      {% else %}
+        <p><em>{{ profissional.nome }} não tem horários livres nesse dia. Tente outro dia.</em></p>
       {% endif %}
     {% endif %}
   </section>

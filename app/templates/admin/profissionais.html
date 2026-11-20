@@ -15,7 +15,10 @@
         <td>{{ p.usuario.email }}</td>
         <td>{{ p.servicos|map(attribute='nome')|join(', ') or '—' }}</td>
         <td>{{ "ativo" if p.ativo else "inativo" }}</td>
-        <td><a href="{{ url_for('admin.profissional_form', profissional_id=p.id) }}">Editar</a></td>
+        <td>
+          <a href="{{ url_for('admin.profissional_form', profissional_id=p.id) }}">Editar</a> ·
+          <a href="{{ url_for('admin.agenda', profissional_id=p.id) }}">Agenda</a>
+        </td>
       </tr>
     {% else %}
       <tr><td colspan="5"><em>Nenhum profissional cadastrado.</em></td></tr>

@@ -20,7 +20,7 @@ O comando `init-db` cria as tabelas e um usuário administrador:
 - usuário: `admin`
 - senha: `admin`
 
-O banco fica em `instance/salao.db`.
+O banco fica em `instance/salao.db`. Depois de atualizar o código, rode `init-db` de novo: ele cria as tabelas novas sem apagar os dados.
 
 ## Rotas atuais
 
@@ -37,9 +37,11 @@ O banco fica em `instance/salao.db`.
 | GET, POST | `/admin/servicos/novo`, `/admin/servicos/<id>/editar` | Cria / edita serviço |
 | GET | `/admin/profissionais` | Lista profissionais |
 | GET, POST | `/admin/profissionais/novo`, `/admin/profissionais/<id>/editar` | Cria / edita profissional (e o login dele) |
-
+| GET | `/admin/profissionais/<id>/agenda` | Jornada de trabalho e bloqueios do profissional |
+| POST | `/admin/profissionais/<id>/jornada`, `/admin/jornada/<id>/excluir` | Adiciona / remove faixa de trabalho |
+| POST | `/admin/profissionais/<id>/bloqueios`, `/admin/bloqueios/<id>/excluir` | Adiciona / remove bloqueio |
 | GET | `/agendamentos/` | Lista agendamentos (cliente: os seus; profissional: a sua agenda; admin: todos) |
-| GET, POST | `/agendamentos/novo` | Cliente agenda: escolhe serviço, profissional e horário |
+| GET, POST | `/agendamentos/novo` | Cliente agenda: escolhe serviço, profissional e dia, e clica num horário livre |
 | POST | `/agendamentos/<id>/cancelar` | Cancela (dono até 2h antes; admin sempre) |
 | POST | `/agendamentos/<id>/status` | Admin confirma ou conclui |
 
