@@ -1,27 +1,32 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block titulo %}Profissionais · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <p><a href="{{ url_for('admin.painel') }}">← Painel</a></p>
-  <h1>Profissionais</h1>
-  <a class="botao" href="{{ url_for('admin.profissional_form') }}">Novo profissional</a>
+  <a class="voltar" href="{{ url_for('admin.painel') }}">← Painel</a>
+  <div class="cabecalho-pagina">
+    <h1>Profissionais</h1>
+    <a class="botao" href="{{ url_for('admin.profissional_form') }}">+ Novo profissional</a>
+  </div>
 
-  <table>
-    <tr><th>Nome</th><th>E-mail</th><th>Serviços</th><th>Situação</th><th></th></tr>
-    {% for p in profissionais %}
-      <tr>
-        <td>{{ p.nome }}</td>
-        <td>{{ p.usuario.email }}</td>
-        <td>{{ p.servicos|map(attribute='nome')|join(', ') or '—' }}</td>
-        <td>{{ "ativo" if p.ativo else "inativo" }}</td>
-        <td>
-          <a href="{{ url_for('admin.profissional_form', profissional_id=p.id) }}">Editar</a> ·
-          <a href="{{ url_for('admin.agenda', profissional_id=p.id) }}">Agenda</a>
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5"><em>Nenhum profissional cadastrado.</em></td></tr>
-    {% endfor %}
-  </table>
+  <div class="tabela-wrapper">
+    <table>
+      <tr><th>Nome</th><th>E-mail</th><th>Serviços</th><th>Situação</th><th></th></tr>
+      {% for p in profissionais %}
+        <tr>
+          <td><strong>{{ p.nome }}</strong></td>
+          <td>{{ p.usuario.email }}</td>
+          <td>{{ p.servicos|map(attribute='nome')|join(', ') or '—' }}</td>
+          <td><span class="status {{ 'confirmado' if p.ativo else 'cancelado' }}">{{ "Ativo" if p.ativo else "Inativo" }}</span></td>
+          <td class="acoes">
+            <a class="botao secundario pequeno" href="{{ url_for('admin.agenda', profissional_id=p.id) }}">Agenda</a>
+            <a class="botao secundario pequeno" href="{{ url_for('admin.profissional_form', profissional_id=p.id) }}">Editar</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="suave">Nenhum profissional cadastrado.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
 {% endblock %}

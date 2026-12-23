@@ -4,6 +4,7 @@
     401 = precisa fazer login
     403 = está logado, mas não tem permissão
     404 = não existe
+    500 = erro inesperado no servidor (a mensagem não mostra detalhes internos)
 """
 from flask import jsonify, request
 
@@ -16,6 +17,7 @@ MENSAGEM_PADRAO = {
     403: "Você não tem permissão para isso.",
     404: "Não encontrado.",
     405: "Método não permitido nesta rota.",
+    500: "Erro interno. Tente de novo em instantes.",
 }
 
 
@@ -36,6 +38,7 @@ def regra_violada(erro):
 @bp.app_errorhandler(403)
 @bp.app_errorhandler(404)
 @bp.app_errorhandler(405)
+@bp.app_errorhandler(500)
 def erro_http(erro):
     # Só quem chamou /api/... recebe JSON. As telas continuam com a página de erro normal.
     if not request.path.startswith("/api/"):

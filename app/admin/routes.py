@@ -9,7 +9,9 @@ from app.extensions import db
 from app.models import Area, Bloqueio, Disponibilidade, Profissional, Servico, Usuario
 from app.models.agenda import DIAS_SEMANA
 from app.servicos.agenda import adicionar_jornada, criar_bloqueio
+from app.servicos.datas import ler_data_hora
 from app.servicos.erros import RegraViolada
+from app.servicos.usuarios import normalizar_email, problemas_no_profissional
 
 
 @bp.route("/")
@@ -75,7 +77,10 @@ def _ler_servico(form):
     # Aceita "35,50" ou "35.50". Decimal evita os erros de arredondamento do float.
     try:
         dados["preco"] = Decimal(form.get("preco", "").replace(",", "."))
-        if dados["preco"] < 0:
+        if not dados["preco"].is_finite():
+            # Decimal aceita "Infinity" e "NaN", que não são preço.
+            erros.append("Preço inválido.")
+        elif dados["preco"] < 0:
             erros.append("O preço não pode ser negativo.")
     except InvalidOperation:
         erros.append("Preço inválido.")
@@ -154,21 +159,7 @@ def profissional_form(profissional_id=None):
         senha = request.form.get("senha", "")
         ids = request.form.getlist("servicos", type=int)
 
-        erros = []
-        if not nome:
-            erros.append("Informe o nome.")
-        if not email:
-            erros.append("Informe o e-mail.")
-        else:
-            dono = db.session.execute(db.select(Usuario).filter_by(email=email)).scalar_one_or_none()
-            if dono and (profissional is None or dono.id != profissional.usuario_id):
-                erros.append("Esse e-mail já está em uso.")
-        # Senha é obrigatória só na criação; na edição, vazio = manter a atual.
-        if profissional is None and len(senha) < 6:
-            erros.append("A senha precisa ter pelo menos 6 caracteres.")
-        if profissional is not None and senha and len(senha) < 6:
-            erros.append("A nova senha precisa ter pelo menos 6 caracteres.")
-
+        erros = problemas_no_profissional(nome, email, senha, profissional_atual=profissional)
         if erros:
             for erro in erros:
                 flash(erro, "erro")
@@ -184,7 +175,7 @@ def profissional_form(profissional_id=None):
             db.session.add(profissional)
         usuario = profissional.usuario
         usuario.nome = nome
-        usuario.email = email
+        usuario.email = normalizar_email(email)
         if senha:
             usuario.set_senha(senha)
         profissional.ativo = bool(request.form.get("ativo"))
@@ -246,8 +237,8 @@ def excluir_faixa(faixa_id):
 def adicionar_bloqueio(profissional_id):
     profissional = db.get_or_404(Profissional, profissional_id)
     try:
-        inicio = datetime.fromisoformat(request.form.get("inicio", ""))
-        fim = datetime.fromisoformat(request.form.get("fim", ""))
+        inicio = ler_data_hora(request.form.get("inicio"))
+        fim = ler_data_hora(request.form.get("fim"))
         criar_bloqueio(profissional, inicio, fim, request.form.get("motivo"))
         flash("Bloqueio criado.", "info")
     except ValueError:

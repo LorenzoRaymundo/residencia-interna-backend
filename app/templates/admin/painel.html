@@ -4,9 +4,24 @@
 
 {% block conteudo %}
   <h1>Painel do administrador</h1>
-  <ul>
-    <li><a href="{{ url_for('admin.areas') }}">Áreas</a></li>
-    <li><a href="{{ url_for('admin.servicos') }}">Serviços</a></li>
-    <li><a href="{{ url_for('admin.profissionais') }}">Profissionais</a></li>
-  </ul>
+  <p class="suave">O que você quer cuidar agora?</p>
+
+  <div class="grade">
+    <a class="cartao atalho" href="{{ url_for('agendamentos.lista') }}">
+      <span class="nome">Agendamentos</span>
+      <span class="suave">Confirmar, concluir e cancelar horários</span>
+    </a>
+    <a class="cartao atalho" href="{{ url_for('admin.profissionais') }}">
+      <span class="nome">Profissionais</span>
+      <span class="suave">Equipe, horários de trabalho e bloqueios</span>
+    </a>
+    <a class="cartao atalho" href="{{ url_for('admin.servicos') }}">
+      <span class="nome">Serviços</span>
+      <span class="suave">Preço, duração e o que está ativo</span>
+    </a>
+    <a class="cartao atalho" href="{{ url_for('admin.areas') }}">
+      <span class="nome">Áreas</span>
+      <span class="suave">Categorias dos serviços (Cabelo, Barba...)</span>
+    </a>
+  </div>
 {% endblock %}

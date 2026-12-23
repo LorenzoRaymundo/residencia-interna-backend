@@ -73,7 +73,19 @@ def quando_precisa_de_login():
 
 
 def _destino_seguro(destino):
-    # Só aceita caminhos do próprio site, para ninguém usar o login para mandar o usuário a outro site.
-    if destino and destino.startswith("/") and not urlsplit(destino).netloc:
+    """Para onde ir depois do login. Só aceita caminhos do próprio site, como "/agendamentos/novo".
+
+    Sem isso, alguém poderia mandar um link "/login?next=https://site-falso.com" e,
+    depois do login, a pessoa cairia num site falso achando que ainda está aqui.
+    """
+    if not destino:
+        return url_for("main.landing")
+
+    comeca_com_barra = destino.startswith("/")
+    aponta_para_outro_site = urlsplit(destino).netloc != ""
+    # Navegadores tratam "/\site.com" como "//site.com" (outro site). Barra invertida não entra.
+    tem_barra_invertida = "\\" in destino
+
+    if comeca_com_barra and not aponta_para_outro_site and not tem_barra_invertida:
         return destino
     return url_for("main.landing")

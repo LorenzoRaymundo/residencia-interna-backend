@@ -46,6 +46,8 @@ Ao final do desafio, o projeto deve demonstrar a capacidade de:
 | ORM | SQLAlchemy (modelos, relacionamentos e consultas) |
 | Banco de dados | SQLite 3 |
 | Formato da API | REST, JSON |
+| Proteção CSRF | Flask-WTF |
+| Testes | pytest |
 | Versionamento | Git |
 
 ## 5. Escopo funcional
@@ -173,6 +175,36 @@ Regras (em `app/servicos/agenda.py`):
 - O agendamento, a linha do histórico e o aviso são gravados juntos, no mesmo `commit`: ou ficam os três, ou nenhum.
 - Regras em `app/servicos/agendamentos.py` (histórico) e `app/servicos/avisos.py` (mensagens).
 
+## 9.3 Testes, segurança e refatoração (Sprint 5)
+
+**Testes automatizados** (pasta `tests/`, rodam com `pytest`): 72 testes, cada um com banco novo na memória.
+
+| Arquivo | O que testa |
+|---|---|
+| `test_agendamentos.py` | criar, conflito, horários encostados, passado, fora da jornada, serviço/profissional inativo, transições de status, antecedência do cancelamento, histórico e avisos, quem vê e quem cancela |
+| `test_agenda.py` | faixas de jornada, bloqueios (inclusive de vários dias) e cálculo dos horários livres |
+| `test_usuarios.py` | cadastro, e-mail repetido, hash da senha, login |
+| `test_api.py` | códigos HTTP (400, 401, 403, 404), formato `{"erro": ...}`, entrada malformada |
+| `test_seguranca.py` | rotas protegidas, redirecionamento depois do login, CSRF, cookies, cadastro que tenta virar admin |
+
+**Revisão de segurança.** Problemas encontrados e corrigidos:
+
+- **CSRF:** os formulários não tinham proteção; outro site podia, por exemplo, cancelar um horário de quem estivesse logado. Agora todo formulário leva um código secreto (Flask-WTF `CSRFProtect`) e os cookies usam `SameSite=Lax`. A API fica de fora porque só aceita corpo JSON, que um formulário de outro site não consegue enviar.
+- **Redirecionamento aberto:** `/login?next=/\site-falso.com` mandava o usuário para outro site depois do login. Barras invertidas agora são recusadas.
+- **Erro 500 com data com fuso:** `"2026-11-23T10:00-03:00"` derrubava a criação de agendamento. Datas com fuso agora voltam erro 400 com mensagem (`app/servicos/datas.py`).
+- **Preço "Infinity":** o formulário de serviço aceitava. Agora só números finitos.
+- E-mail passou a ser guardado e comparado em minúsculas (antes `Maria@x.com` e `maria@x.com` viravam duas contas).
+- A API devolve erro 500 em JSON, sem mostrar detalhes internos.
+
+Pontos conhecidos que ficam para depois: a `SECRET_KEY` e a senha `admin/admin` de desenvolvimento precisam ser trocadas antes de publicar (o app avisa no terminal), e o login não limita tentativas erradas.
+
+**Refatoração:**
+
+- `horarios_livres` busca os agendamentos e bloqueios do dia uma vez só, em vez de duas consultas por horário testado.
+- Validação do formulário de profissional saiu da rota e foi para `app/servicos/usuarios.py`, reaproveitando o tamanho mínimo de senha do cadastro.
+- A tela de detalhe usa a regra `pode_cancelar` do serviço, em vez de repetir a regra no HTML.
+- Leitura de datas em um lugar só (`app/servicos/datas.py`), usada pelas telas e pela API.
+
 ## 10. API REST (JSON)
 
 Implementada na Sprint 4, em `app/api/`. Usa as mesmas regras das telas (`app/servicos/`); só muda a entrada e a saída, que são JSON. O login é por sessão (cookie), o mesmo das telas.
@@ -202,6 +234,7 @@ Erros sempre no formato `{"erro": "mensagem"}` (o cadastro inválido também tra
 | 401 | precisa fazer login |
 | 403 | logado, mas sem permissão |
 | 404 | não existe |
+| 500 | erro inesperado no servidor |
 
 Decisão: o CRUD do catálogo (áreas, serviços, profissionais) **não** foi repetido na API. O painel `/admin` já faz isso e só o administrador usa; a API cobre o que o cliente e a recepção usam no dia a dia.
 
@@ -236,8 +269,10 @@ residencia-backend/
 │   ├── extensions.py        # instâncias de SQLAlchemy e Flask-Login
 │   ├── models/              # modelos SQLAlchemy (usuarios, agendamentos, ...)
 │   ├── servicos/            # regras de negócio: agendamentos.py, agenda.py, avisos.py, usuarios.py e erros.py (RegraViolada)
-│   └── config.py            # URI do SQLite e configurações por ambiente
-├── requirements.txt         # Flask, Flask-Login, Flask-SQLAlchemy, Flask-Migrate
+│   ├── static/              # CSS e fontes (Bodoni Moda e Jost)
+│   └── config.py            # configurações (Config) e configuração dos testes (TestConfig)
+├── tests/                   # testes automatizados (pytest)
+├── requirements.txt         # Flask, Flask-Login, Flask-SQLAlchemy, Flask-WTF, pytest
 ├── README.md
 └── PROJECT_DESCRIPTION.md
 ```

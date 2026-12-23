@@ -1,48 +1,117 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block titulo %}Agendamentos · Raymundo's Barber{% endblock %}
 
-{% block conteudo %}
-  <h1>{{ "Agendamentos" if current_user.is_admin else ("Minha agenda" if current_user.is_profissional else "Meus agendamentos") }}</h1>
-  {% if current_user.is_cliente %}
-    <a class="botao" href="{{ url_for('agendamentos.novo') }}">Novo agendamento</a>
-  {% endif %}
+{% macro botao_cancelar(a) -%}
+  <form action="{{ url_for('agendamentos.cancelar_agendamento', agendamento_id=a.id) }}" method="post"
+        onsubmit='return confirm({{ ("Cancelar " ~ a.servico.nome ~ " de " ~ a.inicio.strftime("%d/%m às %H:%M") ~ "?")|tojson }})'>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="perigo pequeno">Cancelar</button>
+  </form>
+{%- endmacro %}
 
-  <table>
-    <tr>
-      <th>Quando</th><th>Serviço</th>
-      {% if not current_user.is_profissional %}<th>Profissional</th>{% endif %}
-      {% if not current_user.is_cliente %}<th>Cliente</th>{% endif %}
-      <th>Status</th><th></th>
-    </tr>
-    {% for a in agendamentos %}
-      <tr>
-        <td>{{ a.inicio.strftime('%d/%m/%Y %H:%M') }}–{{ a.fim.strftime('%H:%M') }}</td>
-        <td><a href="{{ url_for('agendamentos.detalhe', agendamento_id=a.id) }}">{{ a.servico.nome }}</a></td>
-        {% if not current_user.is_profissional %}<td>{{ a.profissional.nome }}</td>{% endif %}
-        {% if not current_user.is_cliente %}<td>{{ a.cliente.nome }}</td>{% endif %}
-        <td><span class="status {{ a.status }}">{{ a.status }}</span></td>
-        <td class="acoes">
-          {% if current_user.is_admin %}
-            {% if a.status == 'pendente' %}
-              <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
-                <button name="status" value="confirmado">Confirmar</button>
-              </form>
-            {% elif a.status == 'confirmado' %}
-              <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
-                <button name="status" value="concluido">Concluir</button>
-              </form>
-            {% endif %}
-          {% endif %}
-          {% if a.status in ('pendente', 'confirmado') and (current_user.is_admin or a.cliente_id == current_user.id) %}
-            <form action="{{ url_for('agendamentos.cancelar_agendamento', agendamento_id=a.id) }}" method="post">
-              <button class="secundario">Cancelar</button>
-            </form>
-          {% endif %}
-        </td>
-      </tr>
+{% block conteudo %}
+
+{# ===================== Cliente: cartões ===================== #}
+{% if current_user.is_cliente %}
+  {% set proximos = agendamentos|selectattr("status", "in", ["pendente", "confirmado"])|sort(attribute="inicio")|list %}
+  {% set anteriores = agendamentos|rejectattr("status", "in", ["pendente", "confirmado"])|list %}
+
+  <div class="estreito">
+    <div class="cabecalho-pagina">
+      <h1>Meus horários</h1>
+      <a class="botao" href="{{ url_for('agendamentos.novo') }}">+ Novo agendamento</a>
+    </div>
+
+    <h2>Próximos</h2>
+    {% for a in proximos %}
+      <article class="cartao agendamento">
+        <div class="data">
+          <span class="dia">{{ a.inicio.day }}</span>
+          <span class="mes">{{ ui.mes_curto(a.inicio) }}</span>
+        </div>
+        <div class="info">
+          <a class="nome" href="{{ url_for('agendamentos.detalhe', agendamento_id=a.id) }}">{{ a.servico.nome }}</a><br>
+          <span class="suave">{{ ui.quando(a.inicio) }} · com {{ a.profissional.nome }}</span>
+        </div>
+        <div class="lado">
+          {{ ui.status(a.status) }}
+          {{ botao_cancelar(a) }}
+        </div>
+      </article>
     {% else %}
-      <tr><td colspan="6"><em>Nenhum agendamento.</em></td></tr>
+      <div class="vazio">
+        <p>Você não tem horários marcados.</p>
+        <a class="botao" href="{{ url_for('agendamentos.novo') }}">Agendar agora</a>
+      </div>
     {% endfor %}
-  </table>
+
+    {% if anteriores %}
+      <h2>Anteriores</h2>
+      {% for a in anteriores %}
+        <article class="cartao agendamento passado">
+          <div class="data">
+            <span class="dia">{{ a.inicio.day }}</span>
+            <span class="mes">{{ ui.mes_curto(a.inicio) }}</span>
+          </div>
+          <div class="info">
+            <a class="nome" href="{{ url_for('agendamentos.detalhe', agendamento_id=a.id) }}">{{ a.servico.nome }}</a><br>
+            <span class="suave">{{ ui.quando(a.inicio) }} · com {{ a.profissional.nome }}</span>
+          </div>
+          <div class="lado">{{ ui.status(a.status) }}</div>
+        </article>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+{# ===================== Admin e profissional: tabela ===================== #}
+{% else %}
+  <div class="cabecalho-pagina">
+    <h1>{{ "Minha agenda" if current_user.is_profissional else "Agendamentos" }}</h1>
+  </div>
+
+  {% if agendamentos %}
+    <div class="tabela-wrapper">
+      <table>
+        <tr>
+          <th>Quando</th>
+          <th>Serviço</th>
+          {% if current_user.is_admin %}<th>Profissional</th>{% endif %}
+          <th>Cliente</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+        {% for a in agendamentos %}
+          <tr>
+            <td>{{ ui.quando(a.inicio) }}–{{ a.fim.strftime('%H:%M') }}</td>
+            <td><a href="{{ url_for('agendamentos.detalhe', agendamento_id=a.id) }}">{{ a.servico.nome }}</a></td>
+            {% if current_user.is_admin %}<td>{{ a.profissional.nome }}</td>{% endif %}
+            <td>{{ a.cliente.nome }}</td>
+            <td>{{ ui.status(a.status) }}</td>
+            <td class="acoes">
+              {% if current_user.is_admin %}
+                {% if a.status == 'pendente' %}
+                  <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="pequeno" name="status" value="confirmado">Confirmar</button>
+                  </form>
+                {% elif a.status == 'confirmado' %}
+                  <form action="{{ url_for('agendamentos.alterar_status', agendamento_id=a.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="pequeno" name="status" value="concluido">Concluir</button>
+                  </form>
+                {% endif %}
+                {% if a.status in ('pendente', 'confirmado') %}{{ botao_cancelar(a) }}{% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+  {% else %}
+    <p class="vazio">Nenhum agendamento ainda.</p>
+  {% endif %}
+{% endif %}
+
 {% endblock %}

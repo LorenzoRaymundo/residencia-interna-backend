@@ -1,5 +1,5 @@
 """Regras da agenda: jornada de trabalho, bloqueios e cálculo de horários livres."""
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from flask import current_app
 
@@ -103,6 +103,10 @@ def horarios_livres(profissional, servico, data):
     duracao = timedelta(minutes=servico.duracao_minutos)
     agora = datetime.now()
 
+    # Busca no banco, uma vez só, tudo o que já ocupa esse dia. Antes eram duas
+    # consultas para cada horário testado (umas 40 consultas por dia de agenda).
+    periodos_ocupados = _periodos_ocupados_no_dia(profissional.id, data)
+
     livres = []
     for faixa in profissional.disponibilidades:
         if faixa.dia_semana != data.weekday():
@@ -114,11 +118,41 @@ def horarios_livres(profissional, servico, data):
         while inicio + duracao <= fim_da_faixa:
             fim = inicio + duracao
             ja_passou = inicio <= agora
-            bloqueado = tem_bloqueio_no_periodo(profissional.id, inicio, fim)
-            ocupado = tem_agendamento_no_periodo(profissional.id, inicio, fim)
+            ocupado = any(
+                _periodos_se_sobrepoem(inicio, fim, ocupado_de, ocupado_ate)
+                for ocupado_de, ocupado_ate in periodos_ocupados
+            )
 
-            if not ja_passou and not bloqueado and not ocupado:
+            if not ja_passou and not ocupado:
                 livres.append(inicio)
             inicio += intervalo
 
     return sorted(livres)
+
+
+def _periodos_ocupados_no_dia(profissional_id, data):
+    """Lista de (início, fim) dos agendamentos ativos e bloqueios que tocam esse dia."""
+    comeco_do_dia = datetime.combine(data, time.min)
+    comeco_do_dia_seguinte = comeco_do_dia + timedelta(days=1)
+
+    agendamentos = db.session.execute(
+        db.select(Agendamento).where(
+            Agendamento.profissional_id == profissional_id,
+            Agendamento.status.in_(STATUS_QUE_OCUPAM_HORARIO),
+            Agendamento.inicio < comeco_do_dia_seguinte,
+            Agendamento.fim > comeco_do_dia,
+        )
+    ).scalars()
+
+    # Um bloqueio pode durar vários dias (ex.: férias), por isso a mesma comparação.
+    bloqueios = db.session.execute(
+        db.select(Bloqueio).where(
+            Bloqueio.profissional_id == profissional_id,
+            Bloqueio.inicio < comeco_do_dia_seguinte,
+            Bloqueio.fim > comeco_do_dia,
+        )
+    ).scalars()
+
+    periodos = [(a.inicio, a.fim) for a in agendamentos]
+    periodos += [(b.inicio, b.fim) for b in bloqueios]
+    return periodos

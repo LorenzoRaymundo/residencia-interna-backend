@@ -3,29 +3,37 @@
 {% block titulo %}Áreas · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <p><a href="{{ url_for('admin.painel') }}">← Painel</a></p>
+<div class="estreito">
+  <a class="voltar" href="{{ url_for('admin.painel') }}">← Painel</a>
   <h1>Áreas</h1>
 
-  <form method="post" class="em-linha">
-    <label for="nome">Nova área</label>
-    <input id="nome" name="nome" type="text" placeholder="Ex.: Cabelo" required>
-    <button type="submit">Adicionar</button>
-  </form>
+  <section class="cartao">
+    <form method="post" class="em-linha">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="nome">Nova área</label>
+      <input id="nome" name="nome" type="text" placeholder="Ex.: Cabelo" required>
+      <button type="submit">Adicionar</button>
+    </form>
+  </section>
 
-  <table>
-    <tr><th>Nome</th><th>Serviços</th><th></th></tr>
-    {% for area in areas %}
-      <tr>
-        <td>{{ area.nome }}</td>
-        <td>{{ area.servicos|length }}</td>
-        <td>
-          <form action="{{ url_for('admin.excluir_area', area_id=area.id) }}" method="post">
-            <button type="submit" class="secundario">Excluir</button>
-          </form>
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="3"><em>Nenhuma área cadastrada.</em></td></tr>
-    {% endfor %}
-  </table>
+  <div class="tabela-wrapper com-espaco">
+    <table>
+      <tr><th>Nome</th><th>Serviços</th><th></th></tr>
+      {% for area in areas %}
+        <tr>
+          <td>{{ area.nome }}</td>
+          <td>{{ area.servicos|length }}</td>
+          <td>
+            <form action="{{ url_for('admin.excluir_area', area_id=area.id) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="perigo pequeno">Excluir</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="suave">Nenhuma área cadastrada.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
 {% endblock %}

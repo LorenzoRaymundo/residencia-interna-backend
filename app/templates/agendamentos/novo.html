@@ -1,64 +1,150 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block titulo %}Agendar · Raymundo's Barber{% endblock %}
 
+{# Em qual passo o cliente está: 1 = serviço, 2 = barbeiro e dia, 3 = horário #}
+{% set passo = 3 if livres is not none else (2 if servico else 1) %}
+
 {% block conteudo %}
-  <section class="cartao">
-    <h1>Agendar horário</h1>
+<div class="estreito">
+  <h1>Agendar horário</h1>
 
-    {# Passo 1: escolher o serviço. GET recarrega a página com ?servico_id= #}
-    <form method="get">
-      <label for="servico_id">Serviço</label>
-      <select id="servico_id" name="servico_id" required>
-        <option value="">Escolha...</option>
-        {% for s in servicos %}
-          <option value="{{ s.id }}" {% if servico and s.id == servico.id %}selected{% endif %}>
-            {{ s.nome }} · {{ s.duracao_minutos }} min · R$ {{ "%.2f"|format(s.preco) }}
-          </option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="secundario">Ver profissionais</button>
-    </form>
+  <ol class="etapas" aria-label="Passos do agendamento">
+    <li class="{{ 'feita' if passo > 1 else 'atual' }}">1. Serviço</li>
+    <li class="{{ 'feita' if passo > 2 else ('atual' if passo == 2 else '') }}">2. Barbeiro e dia</li>
+    <li class="{{ 'atual' if passo == 3 else '' }}">3. Horário</li>
+  </ol>
 
-    {# Passo 2: profissional e dia #}
-    {% if servico %}
+  {# ---------- Passo 1: serviço ---------- #}
+  {% if not servico %}
+    <section class="cartao">
+      <h2>Qual serviço você quer?</h2>
+      {% for area, servicos_da_area in servicos|groupby("area.nome") %}
+        <p class="area-titulo">{{ area }}</p>
+        <div class="grade">
+          {% for s in servicos_da_area %}
+            <a class="opcao" href="{{ url_for('agendamentos.novo', servico_id=s.id) }}">
+              <span class="nome">{{ s.nome }}</span>
+              <span class="suave">{{ s.duracao_minutos }} min · {{ ui.preco(s.preco) }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="vazio">Nenhum serviço disponível no momento.</p>
+      {% endfor %}
+    </section>
+  {% else %}
+    <div class="cartao escolhido">
+      <div>
+        <span class="rotulo">Serviço</span><br>
+        <span class="valor">{{ servico.nome }}</span>
+        <span class="suave">· {{ servico.duracao_minutos }} min · {{ ui.preco(servico.preco) }}</span>
+      </div>
+      <a class="botao secundario pequeno" href="{{ url_for('agendamentos.novo') }}">Trocar</a>
+    </div>
+  {% endif %}
+
+  {# ---------- Passo 2: barbeiro e dia ---------- #}
+  {% if servico %}
+    <section class="cartao">
       {% if profissionais %}
-        <form method="get">
+        <form method="get" action="#horarios" id="form-barbeiro-dia">
           <input type="hidden" name="servico_id" value="{{ servico.id }}">
 
-          <label for="profissional_id">Profissional</label>
-          <select id="profissional_id" name="profissional_id" required>
+          <h2>Com quem?</h2>
+          <div class="grade">
             {% for p in profissionais %}
-              <option value="{{ p.id }}" {% if profissional and profissional.id == p.id %}selected{% endif %}>{{ p.nome }}</option>
+              {% set marcado = (profissional and profissional.id == p.id) or profissionais|length == 1 %}
+              <label class="opcao opcao-radio pessoa">
+                <input type="radio" name="profissional_id" value="{{ p.id }}" {% if marcado %}checked{% endif %} required>
+                <span class="avatar" aria-hidden="true">{{ ui.inicial(p.nome) }}</span>
+                <span class="nome">{{ p.nome }}</span>
+              </label>
             {% endfor %}
-          </select>
+          </div>
 
-          <label for="data">Dia</label>
+          <h2>Que dia?</h2>
           <input id="data" name="data" type="date" min="{{ hoje.isoformat() }}"
-                 value="{{ dia.isoformat() if dia else '' }}" required>
+                 value="{{ dia.isoformat() if dia else '' }}" required aria-label="Dia">
 
-          <button type="submit" class="secundario">Ver horários livres</button>
+          <div class="acoes-formulario">
+            <button type="submit" class="{{ 'secundario' if passo == 3 else '' }}">Ver horários livres</button>
+          </div>
         </form>
       {% else %}
-        <p><em>Nenhum profissional faz esse serviço no momento.</em></p>
+        <p class="vazio">Nenhum barbeiro faz esse serviço no momento. <a href="{{ url_for('agendamentos.novo') }}">Escolher outro serviço</a></p>
       {% endif %}
-    {% endif %}
+    </section>
+  {% endif %}
 
-    {# Passo 3: horários livres. Cada botão já envia o horário escolhido. #}
-    {% if livres is not none %}
-      <h2>Horários livres em {{ dia.strftime('%d/%m/%Y') }}</h2>
+  {# ---------- Passo 3: horário ---------- #}
+  {% if livres is not none %}
+    <section class="cartao" id="horarios">
+      <h2>Horários livres · {{ ui.dia_por_extenso(dia) }}</h2>
+
       {% if livres %}
-        <form method="post" class="horarios">
+        <form method="post" id="form-horario">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="servico_id" value="{{ servico.id }}">
           <input type="hidden" name="profissional_id" value="{{ profissional.id }}">
           <input type="hidden" name="data" value="{{ dia.isoformat() }}">
-          {% for h in livres %}
-            <button name="inicio" value="{{ h.isoformat(timespec='minutes') }}">{{ h.strftime('%H:%M') }}</button>
+
+          {% set periodos = [
+            ("Manhã", livres|selectattr("hour", "lt", 12)|list),
+            ("Tarde", livres|selectattr("hour", "ge", 12)|selectattr("hour", "lt", 18)|list),
+            ("Noite", livres|selectattr("hour", "ge", 18)|list),
+          ] %}
+          {% for nome_periodo, horarios in periodos if horarios %}
+            <div class="horarios-grupo">
+              <h3>{{ nome_periodo }}</h3>
+              <div class="horarios">
+                {% for h in horarios %}
+                  <label class="opcao opcao-radio">
+                    <input type="radio" name="inicio" value="{{ h.isoformat(timespec='minutes') }}" required>
+                    {{ h.strftime('%H:%M') }}
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
           {% endfor %}
+
+          <div class="confirmar-agendamento">
+            <p class="suave pequeno resumo-escolha">
+              {{ servico.nome }} com {{ profissional.nome }} · {{ ui.dia_por_extenso(dia) }}
+            </p>
+            <button type="submit" class="largo grande" id="botao-confirmar">Escolha um horário</button>
+          </div>
         </form>
       {% else %}
-        <p><em>{{ profissional.nome }} não tem horários livres nesse dia. Tente outro dia.</em></p>
+        <p class="vazio">{{ profissional.nome }} não tem horários livres nesse dia. Tente outro dia ou outro barbeiro.</p>
       {% endif %}
-    {% endif %}
-  </section>
+    </section>
+  {% endif %}
+</div>
+
+<script>
+  // Pequenas ajudas para o cliente. Sem JavaScript a tela continua funcionando pelos botões.
+
+  // 1. Escolheu barbeiro e dia? Já mostra os horários, sem precisar clicar no botão.
+  const formBarbeiroDia = document.getElementById("form-barbeiro-dia");
+  if (formBarbeiroDia) {
+    formBarbeiroDia.addEventListener("change", () => {
+      const escolheuBarbeiro = formBarbeiroDia.querySelector("input[name=profissional_id]:checked");
+      const escolheuDia = formBarbeiroDia.querySelector("input[name=data]").value;
+      if (escolheuBarbeiro && escolheuDia) {
+        formBarbeiroDia.submit();
+      }
+    });
+  }
+
+  // 2. O botão de confirmar mostra o horário escolhido.
+  const formHorario = document.getElementById("form-horario");
+  if (formHorario) {
+    formHorario.addEventListener("change", (evento) => {
+      const horario = evento.target.parentElement.textContent.trim();
+      document.getElementById("botao-confirmar").textContent = "Confirmar às " + horario;
+    });
+  }
+</script>
 {% endblock %}

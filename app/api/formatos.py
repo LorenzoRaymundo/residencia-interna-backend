@@ -1,8 +1,7 @@
 """Como os dados entram (leitura do JSON recebido) e saem (objeto -> dicionário JSON)."""
-from datetime import date, datetime
-
 from flask import request
 
+from app.servicos.datas import ler_data, ler_data_hora
 from app.servicos.erros import RegraViolada
 
 # ---------- Entrada ----------
@@ -29,14 +28,14 @@ def campo_inteiro(dados, nome):
 
 def campo_data_hora(dados, nome):
     try:
-        return datetime.fromisoformat(campo_texto(dados, nome))
+        return ler_data_hora(campo_texto(dados, nome))
     except ValueError:
-        raise RegraViolada(f"O campo '{nome}' precisa ser data e hora no formato AAAA-MM-DDTHH:MM.")
+        raise RegraViolada(f"O campo '{nome}' precisa ser data e hora no formato AAAA-MM-DDTHH:MM, sem fuso horário.")
 
 
 def parametro_data(nome):
     try:
-        return date.fromisoformat(request.args.get(nome, ""))
+        return ler_data(request.args.get(nome))
     except ValueError:
         raise RegraViolada(f"Informe '{nome}' na URL no formato AAAA-MM-DD.")
 

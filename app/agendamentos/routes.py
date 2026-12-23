@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -7,6 +7,7 @@ from app.agendamentos import bp
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Agendamento, Servico
+from app.models.agendamento import STATUS_QUE_OCUPAM_HORARIO
 from app.servicos.agenda import horarios_livres
 from app.servicos.agendamentos import (
     agendamentos_visiveis_para,
@@ -16,6 +17,7 @@ from app.servicos.agendamentos import (
     pode_cancelar,
     pode_ver,
 )
+from app.servicos.datas import ler_data, ler_data_hora
 from app.servicos.erros import RegraViolada
 
 
@@ -32,7 +34,15 @@ def detalhe(agendamento_id):
     agendamento = db.get_or_404(Agendamento, agendamento_id)
     if not pode_ver(current_user, agendamento):
         abort(403)
-    return render_template("agendamentos/detalhe.html", agendamento=agendamento)
+    # A regra de quem pode cancelar fica em um lugar só (servicos/agendamentos.py), não no HTML.
+    ainda_esta_ativo = agendamento.status in STATUS_QUE_OCUPAM_HORARIO
+    mostrar_botao_cancelar = ainda_esta_ativo and pode_cancelar(current_user, agendamento)
+
+    return render_template(
+        "agendamentos/detalhe.html",
+        agendamento=agendamento,
+        mostrar_botao_cancelar=mostrar_botao_cancelar,
+    )
 
 
 @bp.route("/novo", methods=["GET", "POST"])
@@ -51,7 +61,7 @@ def novo():
 
     if request.method == "POST":
         try:
-            inicio = datetime.fromisoformat(request.form.get("inicio", ""))
+            inicio = ler_data_hora(request.form.get("inicio"))
             criar_agendamento(
                 cliente=current_user,
                 servico_id=request.form.get("servico_id", type=int),
@@ -105,7 +115,7 @@ def _profissional_escolhido(profissionais_do_servico):
 
 def _dia_escolhido():
     try:
-        return date.fromisoformat(request.values.get("data", ""))
+        return ler_data(request.values.get("data"))
     except ValueError:
         return None
 

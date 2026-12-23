@@ -1,0 +1,40 @@
+{# Pedacinhos de tela reaproveitados. Use com: {% import "_ui.html" as ui %} #}
+
+{% set TEXTO_DO_STATUS = {
+  "pendente": "Aguardando confirmação",
+  "confirmado": "Confirmado",
+  "cancelado": "Cancelado",
+  "concluido": "Concluído",
+} %}
+
+{% set DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"] %}
+{% set MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] %}
+
+{% macro status(valor) -%}
+  <span class="status {{ valor }}">{{ TEXTO_DO_STATUS.get(valor, valor) }}</span>
+{%- endmacro %}
+
+{% macro texto_status(valor) -%}
+  {{ TEXTO_DO_STATUS.get(valor, valor) }}
+{%- endmacro %}
+
+{% macro preco(valor) -%}
+  R$ {{ "%.2f"|format(valor)|replace(".", ",") }}
+{%- endmacro %}
+
+{# Ex.: "sáb, 23/11 · 10:00" #}
+{% macro quando(data_hora) -%}
+  {{ DIAS[data_hora.weekday()] }}, {{ data_hora.strftime('%d/%m') }} · {{ data_hora.strftime('%H:%M') }}
+{%- endmacro %}
+
+{% macro dia_por_extenso(data) -%}
+  {{ DIAS[data.weekday()] }}, {{ data.day }} de {{ MESES[data.month - 1] }}
+{%- endmacro %}
+
+{% macro mes_curto(data) -%}
+  {{ MESES[data.month - 1] }}
+{%- endmacro %}
+
+{% macro inicial(nome) -%}
+  {{ (nome or "?")[:1]|upper }}
+{%- endmacro %}

@@ -13,12 +13,24 @@ python -m venv .venv
 
 Acesse http://127.0.0.1:5000.
 
+Se você já tinha o ambiente criado antes da Sprint 5, rode o `pip install -r requirements.txt` de novo: entraram o Flask-WTF (proteção dos formulários) e o pytest (testes).
+
+## Testes
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Para ver o nome de cada teste: `.venv\Scripts\python -m pytest -v`. Os testes usam um banco na memória e não mexem no `instance/salao.db`.
+
 ## Acesso inicial
 
 O comando `init-db` cria as tabelas e um usuário administrador:
 
 - usuário: `admin`
 - senha: `admin`
+
+Troque essa senha antes de usar o sistema de verdade, e defina a variável de ambiente `SECRET_KEY` com um valor aleatório.
 
 O banco fica em `instance/salao.db`. Depois de atualizar o código, rode `init-db` de novo: ele cria as tabelas novas sem apagar os dados.
 
@@ -68,4 +80,8 @@ Invoke-RestMethod "$api/agendamentos/1/status" -Method Patch -WebSession $s -Con
 Invoke-RestMethod "$api/avisos" -WebSession $s
 ```
 
-Erros voltam como `{"erro": "mensagem"}` com o código HTTP certo (400, 401, 403 ou 404).
+Erros voltam como `{"erro": "mensagem"}` com o código HTTP certo (400, 401, 403, 404 ou 500).
+
+## Fontes e fotos
+
+As fontes Bodoni Moda e Jost ficam em `app/static/fonts` (licença SIL Open Font License, livres para uso). As fotos da página inicial são do Unsplash (licença gratuita) e carregam direto de lá, então precisam de internet. Os endereços ficam no topo de `app/templates/landing.html` (`FOTOS`); para usar fotos da sua barbearia, salve em `app/static/img` e troque o endereço por `url_for('static', filename='img/nome.jpg')`.

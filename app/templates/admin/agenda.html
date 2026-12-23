@@ -3,66 +3,78 @@
 {% block titulo %}Agenda de {{ profissional.nome }} · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <p><a href="{{ url_for('admin.profissionais') }}">← Profissionais</a></p>
+  <a class="voltar" href="{{ url_for('admin.profissionais') }}">← Profissionais</a>
   <h1>Agenda de {{ profissional.nome }}</h1>
 
-  <h2>Horários de trabalho</h2>
-  <p><small>O cliente só consegue marcar dentro destas faixas. Para deixar o almoço livre, cadastre duas faixas no dia (ex.: 09:00–12:00 e 13:00–18:00).</small></p>
-  <table>
-    <tr><th>Dia</th><th>Das</th><th>Até</th><th></th></tr>
-    {% for f in profissional.disponibilidades %}
-      <tr>
-        <td>{{ f.dia_nome }}</td>
-        <td>{{ f.hora_inicio.strftime('%H:%M') }}</td>
-        <td>{{ f.hora_fim.strftime('%H:%M') }}</td>
-        <td>
-          <form action="{{ url_for('admin.excluir_faixa', faixa_id=f.id) }}" method="post">
-            <button class="secundario">Remover</button>
-          </form>
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="4"><em>Nenhum horário cadastrado: ninguém consegue agendar com {{ profissional.nome }} ainda.</em></td></tr>
-    {% endfor %}
-  </table>
+  <section class="cartao">
+    <h2>Horários de trabalho</h2>
+    <p class="suave pequeno">O cliente só consegue marcar dentro destas faixas. Para deixar o almoço livre, cadastre duas faixas no dia (ex.: 09:00–12:00 e 13:00–18:00).</p>
 
-  <form action="{{ url_for('admin.adicionar_faixa', profissional_id=profissional.id) }}" method="post" class="em-linha">
-    <label>Adicionar horário de trabalho</label>
-    <select name="dia_semana" required>
-      {% for d in dias %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}
-    </select>
-    <input name="hora_inicio" type="time" value="09:00" required>
-    <input name="hora_fim" type="time" value="18:00" required>
-    <button type="submit">Adicionar</button>
-  </form>
+    <div class="tabela-wrapper">
+      <table>
+        <tr><th>Dia</th><th>Das</th><th>Até</th><th></th></tr>
+        {% for f in profissional.disponibilidades %}
+          <tr>
+            <td>{{ f.dia_nome }}</td>
+            <td>{{ f.hora_inicio.strftime('%H:%M') }}</td>
+            <td>{{ f.hora_fim.strftime('%H:%M') }}</td>
+            <td>
+              <form action="{{ url_for('admin.excluir_faixa', faixa_id=f.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="perigo pequeno">Remover</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="suave">Nenhum horário cadastrado: ninguém consegue agendar com {{ profissional.nome }} ainda.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
 
-  <h2>Bloqueios</h2>
-  <p><small>Folgas, consultas, manutenção... Nesses períodos ninguém consegue agendar.</small></p>
-  <table>
-    <tr><th>De</th><th>Até</th><th>Motivo</th><th></th></tr>
-    {% for b in bloqueios %}
-      <tr>
-        <td>{{ b.inicio.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>{{ b.fim.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>{{ b.motivo }}</td>
-        <td>
-          <form action="{{ url_for('admin.excluir_bloqueio', bloqueio_id=b.id) }}" method="post">
-            <button class="secundario">Remover</button>
-          </form>
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="4"><em>Nenhum bloqueio futuro.</em></td></tr>
-    {% endfor %}
-  </table>
+    <form action="{{ url_for('admin.adicionar_faixa', profissional_id=profissional.id) }}" method="post" class="em-linha">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Adicionar horário de trabalho</label>
+      <select name="dia_semana" required aria-label="Dia da semana">
+        {% for d in dias %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}
+      </select>
+      <input name="hora_inicio" type="time" value="09:00" required aria-label="Das">
+      <input name="hora_fim" type="time" value="18:00" required aria-label="Até">
+      <button type="submit">Adicionar</button>
+    </form>
+  </section>
 
-  <form action="{{ url_for('admin.adicionar_bloqueio', profissional_id=profissional.id) }}" method="post">
-    <label for="b_inicio">Bloquear de</label>
-    <input id="b_inicio" name="inicio" type="datetime-local" required>
-    <label for="b_fim">até</label>
-    <input id="b_fim" name="fim" type="datetime-local" required>
-    <label for="b_motivo">Motivo</label>
-    <input id="b_motivo" name="motivo" type="text" placeholder="Ex.: Folga, consulta médica" required>
-    <button type="submit">Bloquear</button>
-  </form>
+  <section class="cartao">
+    <h2>Bloqueios</h2>
+    <p class="suave pequeno">Folgas, consultas, manutenção... Nesses períodos ninguém consegue agendar.</p>
+
+    <div class="tabela-wrapper">
+      <table>
+        <tr><th>De</th><th>Até</th><th>Motivo</th><th></th></tr>
+        {% for b in bloqueios %}
+          <tr>
+            <td>{{ b.inicio.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td>{{ b.fim.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td>{{ b.motivo }}</td>
+            <td>
+              <form action="{{ url_for('admin.excluir_bloqueio', bloqueio_id=b.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="perigo pequeno">Remover</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="suave">Nenhum bloqueio futuro.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <form action="{{ url_for('admin.adicionar_bloqueio', profissional_id=profissional.id) }}" method="post" class="em-linha">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Novo bloqueio</label>
+      <input name="inicio" type="datetime-local" required aria-label="Bloquear de">
+      <input name="fim" type="datetime-local" required aria-label="Até">
+      <input name="motivo" type="text" placeholder="Motivo (ex.: Folga)" required aria-label="Motivo">
+      <button type="submit">Bloquear</button>
+    </form>
+  </section>
 {% endblock %}

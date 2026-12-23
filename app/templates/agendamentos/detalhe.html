@@ -1,35 +1,61 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
-{% block titulo %}Agendamento · Raymundo's Barber{% endblock %}
+{% block titulo %}{{ agendamento.servico.nome }} · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <p><a href="{{ url_for('agendamentos.lista') }}">← Agendamentos</a></p>
-  <h1>{{ agendamento.servico.nome }}</h1>
+<div class="estreito">
+  <a class="voltar" href="{{ url_for('agendamentos.lista') }}">← Voltar</a>
 
-  <table>
-    <tr><th>Quando</th><td>{{ agendamento.inicio.strftime('%d/%m/%Y %H:%M') }}–{{ agendamento.fim.strftime('%H:%M') }}</td></tr>
-    <tr><th>Profissional</th><td>{{ agendamento.profissional.nome }}</td></tr>
-    <tr><th>Cliente</th><td>{{ agendamento.cliente.nome }}</td></tr>
-    <tr><th>Status</th><td><span class="status {{ agendamento.status }}">{{ agendamento.status }}</span></td></tr>
-  </table>
+  <section class="cartao">
+    <div class="cabecalho-pagina">
+      <h1>{{ agendamento.servico.nome }}</h1>
+      {{ ui.status(agendamento.status) }}
+    </div>
 
-  <h2>Histórico</h2>
-  <table>
-    <tr><th>Quando</th><th>O que mudou</th><th>Quem</th></tr>
-    {% for registro in agendamento.historico %}
-      <tr>
-        <td>{{ registro.alterado_em.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>
-          {% if registro.status_anterior %}
-            {{ registro.status_anterior }} → {{ registro.status_novo }}
-          {% else %}
-            criado como {{ registro.status_novo }}
-          {% endif %}
-        </td>
-        <td>{{ registro.alterado_por.nome if registro.alterado_por else '—' }}</td>
-      </tr>
+    <dl class="resumo">
+      <div><dt>Dia</dt><dd>{{ ui.dia_por_extenso(agendamento.inicio) }}</dd></div>
+      <div><dt>Horário</dt><dd>{{ agendamento.inicio.strftime('%H:%M') }} às {{ agendamento.fim.strftime('%H:%M') }}</dd></div>
+      <div><dt>Barbeiro</dt><dd>{{ agendamento.profissional.nome }}</dd></div>
+      <div><dt>Cliente</dt><dd>{{ agendamento.cliente.nome }}</dd></div>
+      <div><dt>Valor</dt><dd>{{ ui.preco(agendamento.servico.preco) }}</dd></div>
+    </dl>
+
+    {% if mostrar_botao_cancelar %}
+      <div class="acoes-formulario">
+        <form action="{{ url_for('agendamentos.cancelar_agendamento', agendamento_id=agendamento.id) }}" method="post"
+              onsubmit="return confirm('Cancelar este agendamento?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="perigo">Cancelar agendamento</button>
+        </form>
+      </div>
+      {% if not current_user.is_admin %}
+        <p class="suave pequeno">Cancelamentos são aceitos até 2 horas antes do horário.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section class="cartao">
+    <h2>Histórico</h2>
+    {% if agendamento.historico %}
+      <ol class="linha-do-tempo">
+        {% for registro in agendamento.historico %}
+          <li>
+            <strong>
+              {% if registro.status_anterior %}
+                {{ ui.texto_status(registro.status_novo) }}
+              {% else %}
+                Pedido feito
+              {% endif %}
+            </strong>
+            {% if registro.alterado_por %}<span class="suave">por {{ registro.alterado_por.nome }}</span>{% endif %}
+            <div class="quando">{{ registro.alterado_em.strftime('%d/%m/%Y às %H:%M') }}</div>
+          </li>
+        {% endfor %}
+      </ol>
     {% else %}
-      <tr><td colspan="3"><em>Sem histórico (agendamento feito antes desta versão do sistema).</em></td></tr>
-    {% endfor %}
-  </table>
+      <p class="suave">Sem histórico (agendamento feito antes desta versão do sistema).</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

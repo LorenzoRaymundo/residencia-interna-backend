@@ -1,38 +1,125 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% set pode_agendar = not current_user.is_authenticated or current_user.is_cliente %}
+
+{# Fotos de barbearia do Unsplash (licença gratuita, uso comercial permitido).
+   Carregam direto do Unsplash, então precisam de internet. Para usar fotos suas,
+   salve em static/img e troque o endereço, ex.: url_for('static', filename='img/hero.jpg'). #}
+{% set FOTOS = {
+  "hero": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=1920&q=75&auto=format&fit=crop",
+  "ambiente": "https://images.unsplash.com/photo-1781455793310-8427c96454c7?w=900&q=75&auto=format&fit=crop",
+  "corte": "https://images.unsplash.com/photo-1593702275687-f8b402bf1fb5?w=700&q=75&auto=format&fit=crop",
+  "barba": "https://images.unsplash.com/photo-1596728325488-58c87691e9af?w=700&q=75&auto=format&fit=crop",
+} %}
+
+{% block classe_body %}{% if pode_agendar %}tem-barra-agendar{% endif %}{% endblock %}
 
 {% block conteudo %}
-  <section class="hero">
+  <section class="hero" style="--foto-hero: url('{{ FOTOS.hero }}')">
+    <p class="sobretitulo">Barbearia · hora marcada</p>
     <h1>Raymundo's Barber</h1>
-    <p>Corte, barba e cuidado. Agende seu horário sem precisar ligar.</p>
-    {# Visitante cai no login (login_required) e volta para cá pelo ?next= #}
-    <a class="botao" href="{{ url_for('agendamentos.novo') }}">Agendar horário</a>
+    <p>Corte, barba e cuidado sem pressa. Escolha o serviço, o barbeiro e o horário em menos de um minuto.</p>
+    <div class="hero-acoes">
+      {% if pode_agendar %}
+        {# Visitante cai no login e volta direto para o agendamento. #}
+        <a class="botao grande" href="{{ url_for('agendamentos.novo') }}">Agendar horário</a>
+        <a class="botao grande secundario" href="#servicos">Ver serviços e preços</a>
+      {% else %}
+        <a class="botao grande" href="{{ url_for('agendamentos.lista') }}">Ver agendamentos</a>
+      {% endif %}
+    </div>
   </section>
 
-  <section>
+  <div class="faixa-info">
+    <div><strong>Hora marcada</strong><span>Sem fila de espera</span></div>
+    <div><strong>{{ profissionais|length }}</strong><span>Barbeiros</span></div>
+    <div><strong>Online</strong><span>Sem precisar ligar</span></div>
+  </div>
+
+  <section class="a-casa">
+    <div class="texto">
+      <p class="sobretitulo-secao">A casa</p>
+      <h2>Cadeira clássica, atendimento de hora marcada</h2>
+      <p>Aqui ninguém espera na fila: cada cliente tem o seu horário, e o barbeiro sabe de antemão o que vai fazer. Você chega, senta e é atendido.</p>
+      <p>Toalha quente, navalha afiada e o acabamento que só quem faz isso todo dia consegue.</p>
+    </div>
+    <div class="fotos">
+      <img src="{{ FOTOS.ambiente }}" alt="Interior da barbearia com cadeiras clássicas" loading="lazy">
+      <img src="{{ FOTOS.corte }}" alt="Barbeiro fazendo um corte" loading="lazy">
+      <img src="{{ FOTOS.barba }}" alt="Barba sendo feita na navalha" loading="lazy">
+    </div>
+  </section>
+
+  <section class="secao" id="servicos">
+    <p class="sobretitulo-secao">Tabela</p>
     <h2>Serviços</h2>
     {% for area in areas %}
-      <h3>{{ area.nome }}</h3>
-      <ul>
-        {% for s in area.servicos if s.ativo %}
-          <li>{{ s.nome }} · {{ s.duracao_minutos }} min · R$ {{ "%.2f"|format(s.preco) }}</li>
+      {% set servicos_ativos = area.servicos|selectattr("ativo")|list %}
+      {% if servicos_ativos %}
+        <p class="area-titulo">{{ area.nome }}</p>
+        <div class="grade">
+          {% for s in servicos_ativos %}
+            <article class="cartao servico">
+              <span class="nome">{{ s.nome }}</span>
+              <div class="detalhes">
+                <span class="suave">{{ s.duracao_minutos }} min</span>
+                <span class="preco">{{ ui.preco(s.preco) }}</span>
+              </div>
+              {% if pode_agendar %}
+                <a class="botao secundario" href="{{ url_for('agendamentos.novo', servico_id=s.id) }}">Agendar este</a>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% else %}
+      <p class="vazio">Em breve os serviços aparecem aqui.</p>
+    {% endfor %}
+  </section>
+
+  <section class="secao">
+    <p class="sobretitulo-secao">Equipe</p>
+    <h2>Nossos barbeiros</h2>
+    {% if profissionais %}
+      <div class="grade">
+        {% for p in profissionais %}
+          <article class="cartao pessoa">
+            <span class="avatar" aria-hidden="true">{{ ui.inicial(p.nome) }}</span>
+            <div>
+              <span class="nome">{{ p.nome }}</span><br>
+              <span class="suave pequeno">{{ p.servicos|selectattr("ativo")|map(attribute='nome')|join(' · ') or 'Em breve' }}</span>
+            </div>
+          </article>
         {% endfor %}
-      </ul>
+      </div>
     {% else %}
-      <p><em>Em breve.</em></p>
-    {% endfor %}
+      <p class="vazio">Em breve.</p>
+    {% endif %}
   </section>
 
-  <section>
-    <h2>Profissionais</h2>
-    {% for p in profissionais %}
-      <p><strong>{{ p.nome }}</strong>{% if p.servicos %}: {{ p.servicos|map(attribute='nome')|join(', ') }}{% endif %}</p>
-    {% else %}
-      <p><em>Em breve.</em></p>
-    {% endfor %}
-  </section>
-
-  <section>
+  <section class="secao">
+    <p class="sobretitulo-secao">Passo a passo</p>
     <h2>Como funciona</h2>
-    <p><em>Em breve.</em></p>
+    <div class="grade passos">
+      <div class="cartao passo">
+        <h3>Escolha o serviço</h3>
+        <p>Veja preço e duração antes de marcar.</p>
+      </div>
+      <div class="cartao passo">
+        <h3>Escolha o barbeiro e o dia</h3>
+        <p>Só aparecem os horários que estão livres de verdade.</p>
+      </div>
+      <div class="cartao passo">
+        <h3>Receba a confirmação</h3>
+        <p>Você recebe um aviso assim que o salão confirmar. Pode cancelar até 2 horas antes.</p>
+      </div>
+    </div>
   </section>
+
+  {% if pode_agendar %}
+    <div class="barra-agendar">
+      <a class="botao largo" href="{{ url_for('agendamentos.novo') }}">Agendar horário</a>
+    </div>
+  {% endif %}
 {% endblock %}

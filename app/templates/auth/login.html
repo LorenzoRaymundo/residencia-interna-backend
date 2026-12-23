@@ -3,19 +3,23 @@
 {% block titulo %}Entrar · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <section class="cartao">
+  <section class="cartao cartao-acesso">
     <h1>Entrar</h1>
+    <p class="suave">Bom te ver de novo.</p>
+
     <form method="post">
-      <label for="email">E-mail ou usuário</label>
-      <input id="email" name="email" type="text" value="{{ email or '' }}" required autofocus>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="text" autocomplete="username" value="{{ email or '' }}" required autofocus>
 
       <label for="senha">Senha</label>
-      <input id="senha" name="senha" type="password" required>
+      <input id="senha" name="senha" type="password" autocomplete="current-password" required>
 
-      <label class="linha"><input name="lembrar" type="checkbox"> Lembrar de mim</label>
+      <label class="linha"><input name="lembrar" type="checkbox"> Continuar conectado</label>
 
       <button type="submit">Entrar</button>
     </form>
-    <p>Não tem conta? <a href="{{ url_for('auth.registro') }}">Crie a sua</a>.</p>
+
+    <p class="rodape-cartao">Primeira vez aqui? <a href="{{ url_for('auth.registro') }}">Crie sua conta</a></p>
   </section>
 {% endblock %}

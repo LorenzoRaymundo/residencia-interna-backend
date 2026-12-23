@@ -3,34 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1628">
   <title>{% block titulo %}Raymundo's Barber{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="{% block classe_body %}{% endblock %}">
   <header class="topo">
-    <a class="marca" href="{{ url_for('main.landing') }}">Raymundo's Barber</a>
-    <nav>
-      {% if current_user.is_authenticated %}
-        {% if current_user.is_admin %}<a href="{{ url_for('admin.painel') }}">Painel</a>{% endif %}
-        <a href="{{ url_for('agendamentos.lista') }}">Agendamentos</a>
-        <a href="{{ url_for('avisos.lista') }}">Avisos{% if avisos_nao_lidos %} <small class="selo">{{ avisos_nao_lidos }}</small>{% endif %}</a>
-        <span>Olá, {{ current_user.nome }}{% if not current_user.is_cliente %} <small class="selo">{{ current_user.perfil }}</small>{% endif %}</span>
-        <form action="{{ url_for('auth.logout') }}" method="post">
-          <button type="submit">Sair</button>
-        </form>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">Entrar</a>
-        <a href="{{ url_for('auth.registro') }}">Criar conta</a>
-      {% endif %}
-    </nav>
+    <div class="topo-interno">
+      <a class="marca" href="{{ url_for('main.landing') }}">
+        <span class="marca-icone" aria-hidden="true">✂</span>
+        Raymundo's Barber
+      </a>
+
+      <nav class="menu" aria-label="Menu principal">
+        {% if current_user.is_authenticated %}
+          {% if current_user.is_cliente %}
+            <a class="destaque" href="{{ url_for('agendamentos.novo') }}">Agendar</a>
+            <a href="{{ url_for('agendamentos.lista') }}">Meus horários</a>
+          {% elif current_user.is_profissional %}
+            <a href="{{ url_for('agendamentos.lista') }}">Minha agenda</a>
+          {% else %}
+            <a href="{{ url_for('admin.painel') }}">Painel</a>
+            <a href="{{ url_for('agendamentos.lista') }}">Agendamentos</a>
+          {% endif %}
+
+          <a href="{{ url_for('avisos.lista') }}">
+            Avisos
+            {% if avisos_nao_lidos %}<span class="contador" aria-label="{{ avisos_nao_lidos }} novos">{{ avisos_nao_lidos }}</span>{% endif %}
+          </a>
+
+          <span class="ola">
+            Olá, {{ current_user.nome.split(' ')[0] }}
+            {% if not current_user.is_cliente %}<span class="selo">{{ current_user.perfil }}</span>{% endif %}
+          </span>
+          <form action="{{ url_for('auth.logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Sair</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}">Entrar</a>
+          <a class="destaque" href="{{ url_for('auth.registro') }}">Criar conta</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
 
-  <main>
+  <main class="conteudo">
     {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
-      <p class="aviso {{ categoria }}">{{ mensagem }}</p>
+      <p class="mensagem {{ categoria }}" role="{{ 'alert' if categoria == 'erro' else 'status' }}">{{ mensagem }}</p>
     {% endfor %}
 
     {% block conteudo %}{% endblock %}
   </main>
+
+  <footer class="rodape">
+    Raymundo's Barber · agende seu horário online, sem precisar ligar.
+    <span class="creditos">Fotos: Unsplash.</span>
+  </footer>
 </body>
 </html>

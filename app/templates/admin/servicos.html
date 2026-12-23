@@ -1,25 +1,30 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block titulo %}Serviços · Raymundo's Barber{% endblock %}
 
 {% block conteudo %}
-  <p><a href="{{ url_for('admin.painel') }}">← Painel</a></p>
-  <h1>Serviços</h1>
-  <a class="botao" href="{{ url_for('admin.servico_form') }}">Novo serviço</a>
+  <a class="voltar" href="{{ url_for('admin.painel') }}">← Painel</a>
+  <div class="cabecalho-pagina">
+    <h1>Serviços</h1>
+    <a class="botao" href="{{ url_for('admin.servico_form') }}">+ Novo serviço</a>
+  </div>
 
-  <table>
-    <tr><th>Área</th><th>Nome</th><th>Duração</th><th>Preço</th><th>Situação</th><th></th></tr>
-    {% for s in servicos %}
-      <tr>
-        <td>{{ s.area.nome }}</td>
-        <td>{{ s.nome }}</td>
-        <td>{{ s.duracao_minutos }} min</td>
-        <td>R$ {{ "%.2f"|format(s.preco) }}</td>
-        <td>{{ "ativo" if s.ativo else "inativo" }}</td>
-        <td><a href="{{ url_for('admin.servico_form', servico_id=s.id) }}">Editar</a></td>
-      </tr>
-    {% else %}
-      <tr><td colspan="6"><em>Nenhum serviço cadastrado.</em></td></tr>
-    {% endfor %}
-  </table>
+  <div class="tabela-wrapper">
+    <table>
+      <tr><th>Área</th><th>Nome</th><th>Duração</th><th>Preço</th><th>Situação</th><th></th></tr>
+      {% for s in servicos %}
+        <tr>
+          <td>{{ s.area.nome }}</td>
+          <td>{{ s.nome }}</td>
+          <td>{{ s.duracao_minutos }} min</td>
+          <td>{{ ui.preco(s.preco) }}</td>
+          <td><span class="status {{ 'confirmado' if s.ativo else 'cancelado' }}">{{ "Ativo" if s.ativo else "Inativo" }}</span></td>
+          <td><a href="{{ url_for('admin.servico_form', servico_id=s.id) }}">Editar</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="suave">Nenhum serviço cadastrado.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
 {% endblock %}

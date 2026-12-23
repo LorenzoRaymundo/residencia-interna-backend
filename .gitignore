@@ -2,4 +2,4 @@
 instance/
 __pycache__/
 *.pyc
-history.md
+history.md.pytest_cache/
